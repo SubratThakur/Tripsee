@@ -1,0 +1,955 @@
+{
+  "id": "42ff2b33-6d0a-4b9e-b510-cf99f80de240",
+  "prevId": "55f468dd-18de-4423-a55a-4090959651d5",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.expense_ledgers": {
+      "name": "expense_ledgers",
+      "schema": "",
+      "columns": {
+        "share_id": {
+          "name": "share_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INR'"
+        },
+        "budget_minor": {
+          "name": "budget_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entries": {
+          "name": "entries",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "expense_ledgers_share_id_trips_share_id_fk": {
+          "name": "expense_ledgers_share_id_trips_share_id_fk",
+          "tableFrom": "expense_ledgers",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "share_id"
+          ],
+          "columnsTo": [
+            "share_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ledger_revision_positive": {
+          "name": "ledger_revision_positive",
+          "value": "\"expense_ledgers\".\"revision\" > 0"
+        },
+        "ledger_currency_valid": {
+          "name": "ledger_currency_valid",
+          "value": "\"expense_ledgers\".\"currency\" IN ('INR', 'USD', 'EUR')"
+        },
+        "ledger_budget_valid": {
+          "name": "ledger_budget_valid",
+          "value": "\"expense_ledgers\".\"budget_minor\" BETWEEN 1 AND 99999999999"
+        },
+        "ledger_entries_valid": {
+          "name": "ledger_entries_valid",
+          "value": "CASE\n    WHEN jsonb_typeof(\"expense_ledgers\".\"entries\") = 'array' THEN\n      jsonb_array_length(\"expense_ledgers\".\"entries\") <= 1000 AND\n      jsonb_array_length(jsonb_path_query_array(\"expense_ledgers\".\"entries\",\n        'strict $[*] ? (@.type() == \"object\")\n          ? (exists(@.kind) && exists(@.amountMinor))\n          ? (@.kind == \"expense\" || @.kind == \"repayment\")\n          ? (@.amountMinor.type() == \"number\")\n          ? (@.amountMinor >= 1 && @.amountMinor <= 99999999999 && @.amountMinor == @.amountMinor.floor())'\n      )) = jsonb_array_length(\"expense_ledgers\".\"entries\")\n    ELSE false\n  END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.group_polls": {
+      "name": "group_polls",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "share_id": {
+          "name": "share_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "options": {
+          "name": "options",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deadline": {
+          "name": "deadline",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "polls_trip_created_idx": {
+          "name": "polls_trip_created_idx",
+          "columns": [
+            {
+              "expression": "share_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "polls_creator_idx": {
+          "name": "polls_creator_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "group_polls_share_id_trips_share_id_fk": {
+          "name": "group_polls_share_id_trips_share_id_fk",
+          "tableFrom": "group_polls",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "share_id"
+          ],
+          "columnsTo": [
+            "share_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "group_polls_created_by_users_id_fk": {
+          "name": "group_polls_created_by_users_id_fk",
+          "tableFrom": "group_polls",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "poll_type_valid": {
+          "name": "poll_type_valid",
+          "value": "\"group_polls\".\"type\" IN ('single', 'multiple', 'yesno')"
+        },
+        "poll_options_valid": {
+          "name": "poll_options_valid",
+          "value": "CASE WHEN array_ndims(\"group_polls\".\"options\") = 1 THEN\n    cardinality(\"group_polls\".\"options\") BETWEEN 2 AND 12\n    AND array_position(\"group_polls\".\"options\", NULL) IS NULL\n    AND (\"group_polls\".\"type\" <> 'yesno' OR \"group_polls\".\"options\" = ARRAY['Yes', 'No'])\n    ELSE false END"
+        },
+        "poll_decision_valid": {
+          "name": "poll_decision_valid",
+          "value": "\"group_polls\".\"decision\" IS NULL OR (\n    \"group_polls\".\"closed_at\" IS NOT NULL AND \"group_polls\".\"decision\" >= 0\n    AND \"group_polls\".\"decision\" < cardinality(\"group_polls\".\"options\")\n  )"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.invitations": {
+      "name": "invitations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "share_id": {
+          "name": "share_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient_id": {
+          "name": "recipient_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "invitations_trip_expiry_idx": {
+          "name": "invitations_trip_expiry_idx",
+          "columns": [
+            {
+              "expression": "share_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invitations_creator_idx": {
+          "name": "invitations_creator_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invitations_recipient_idx": {
+          "name": "invitations_recipient_idx",
+          "columns": [
+            {
+              "expression": "recipient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invitations_share_id_trips_share_id_fk": {
+          "name": "invitations_share_id_trips_share_id_fk",
+          "tableFrom": "invitations",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "share_id"
+          ],
+          "columnsTo": [
+            "share_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invitations_created_by_users_id_fk": {
+          "name": "invitations_created_by_users_id_fk",
+          "tableFrom": "invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invitations_recipient_id_users_id_fk": {
+          "name": "invitations_recipient_id_users_id_fk",
+          "tableFrom": "invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recipient_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invitations_token_hash_unique": {
+          "name": "invitations_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "invitation_role_valid": {
+          "name": "invitation_role_valid",
+          "value": "\"invitations\".\"role\" IN ('admin', 'traveler', 'follower')"
+        },
+        "invitation_token_present": {
+          "name": "invitation_token_present",
+          "value": "length(trim(\"invitations\".\"token_hash\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.memberships": {
+      "name": "memberships",
+      "schema": "",
+      "columns": {
+        "share_id": {
+          "name": "share_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "memberships_user_idx": {
+          "name": "memberships_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "memberships_share_id_trips_share_id_fk": {
+          "name": "memberships_share_id_trips_share_id_fk",
+          "tableFrom": "memberships",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "share_id"
+          ],
+          "columnsTo": [
+            "share_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "memberships_user_id_users_id_fk": {
+          "name": "memberships_user_id_users_id_fk",
+          "tableFrom": "memberships",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "memberships_share_id_user_id_pk": {
+          "name": "memberships_share_id_user_id_pk",
+          "columns": [
+            "share_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "membership_role_valid": {
+          "name": "membership_role_valid",
+          "value": "\"memberships\".\"role\" IN ('admin', 'traveler', 'follower')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.poll_ballots": {
+      "name": "poll_ballots",
+      "schema": "",
+      "columns": {
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "choices": {
+          "name": "choices",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ballots_user_idx": {
+          "name": "ballots_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "poll_ballots_poll_id_group_polls_id_fk": {
+          "name": "poll_ballots_poll_id_group_polls_id_fk",
+          "tableFrom": "poll_ballots",
+          "tableTo": "group_polls",
+          "columnsFrom": [
+            "poll_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "poll_ballots_user_id_users_id_fk": {
+          "name": "poll_ballots_user_id_users_id_fk",
+          "tableFrom": "poll_ballots",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "poll_ballots_poll_id_user_id_pk": {
+          "name": "poll_ballots_poll_id_user_id_pk",
+          "columns": [
+            "poll_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ballot_choices_valid": {
+          "name": "ballot_choices_valid",
+          "value": "CASE WHEN array_ndims(\"poll_ballots\".\"choices\") = 1 THEN\n    cardinality(\"poll_ballots\".\"choices\") BETWEEN 1 AND 12\n    AND array_position(\"poll_ballots\".\"choices\", NULL) IS NULL\n    AND 0 <= ALL(\"poll_ballots\".\"choices\") AND 11 >= ALL(\"poll_ballots\".\"choices\")\n    ELSE false END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sessions_user_idx": {
+          "name": "sessions_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_expiry_idx": {
+          "name": "sessions_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.signup_codes": {
+      "name": "signup_codes",
+      "schema": "",
+      "columns": {
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "window_start": {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sends": {
+          "name": "sends",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "signup_window_idx": {
+          "name": "signup_window_idx",
+          "columns": [
+            {
+              "expression": "window_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.trips": {
+      "name": "trips",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "share_id": {
+          "name": "share_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "collab_revision": {
+          "name": "collab_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "itinerary_locked": {
+          "name": "itinerary_locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "trips_owner_id_users_id_fk": {
+          "name": "trips_owner_id_users_id_fk",
+          "tableFrom": "trips",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "trips_owner_id_id_pk": {
+          "name": "trips_owner_id_id_pk",
+          "columns": [
+            "owner_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "trips_share_id_unique": {
+          "name": "trips_share_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "share_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "trip_revisions_valid": {
+          "name": "trip_revisions_valid",
+          "value": "\"trips\".\"revision\" >= 1 AND \"trips\".\"collab_revision\" >= 0"
+        },
+        "trip_id_matches": {
+          "name": "trip_id_matches",
+          "value": "\"trips\".\"snapshot\" IS NULL OR (\"trips\".\"snapshot\"->>'id') IS NOT DISTINCT FROM \"trips\".\"id\""
+        },
+        "trip_activity_status_valid": {
+          "name": "trip_activity_status_valid",
+          "value": "CASE\n    WHEN \"trips\".\"snapshot\"->'activities' IS NULL THEN true\n    WHEN jsonb_typeof(\"trips\".\"snapshot\"->'activities') = 'array' THEN\n      jsonb_array_length(jsonb_path_query_array(\"trips\".\"snapshot\",\n        'strict $.activities[*] ? (@.type() == \"object\") ? (exists(@.status))\n          ? (@.status == \"planned\" || @.status == \"completed\" || @.status == \"skipped\")'\n      )) = jsonb_array_length(\"trips\".\"snapshot\"->'activities')\n    ELSE false\n  END"
+        },
+        "trip_visited_ids_valid": {
+          "name": "trip_visited_ids_valid",
+          "value": "CASE\n    WHEN \"trips\".\"snapshot\"->'visitedDestinationIds' IS NULL THEN true\n    WHEN jsonb_typeof(\"trips\".\"snapshot\"->'visitedDestinationIds') = 'array' THEN\n      jsonb_array_length(\"trips\".\"snapshot\"->'visitedDestinationIds') <= 30\n      AND NOT jsonb_path_exists(\"trips\".\"snapshot\",\n        'strict $.visitedDestinationIds[*] ? (@.type() != \"string\" || @ like_regex \"^[[:space:]]*$\")')\n    ELSE false\n  END"
+        },
+        "trip_destinations_valid": {
+          "name": "trip_destinations_valid",
+          "value": "CASE\n    WHEN \"trips\".\"snapshot\"->'destinations' IS NULL THEN true\n    WHEN jsonb_typeof(\"trips\".\"snapshot\"->'destinations') = 'array' THEN\n      jsonb_array_length(\"trips\".\"snapshot\"->'destinations') BETWEEN 1 AND 30\n      AND (\"trips\".\"snapshot\" #> '{destinations,0,name}') IS NOT DISTINCT FROM (\"trips\".\"snapshot\"->'destination')\n      AND jsonb_array_length(jsonb_path_query_array(\"trips\".\"snapshot\",\n        '$.destinations[*] ? (@.type() == \"object\" && @.id.type() == \"string\" && @.name.type() == \"string\")'\n      )) = jsonb_array_length(\"trips\".\"snapshot\"->'destinations')\n    ELSE false\n  END"
+        },
+        "trip_destination_pins_valid": {
+          "name": "trip_destination_pins_valid",
+          "value": "\n    jsonb_array_length(jsonb_path_query_array(\"trips\".\"snapshot\",\n      '$.destinations[*] ? (\n        (!exists(@.lat) && !exists(@.lng)) ||\n        (@.lat.type() == \"number\" && @.lng.type() == \"number\" &&\n          @.lat >= -90 && @.lat <= 90 && @.lng >= -180 && @.lng <= 180)\n      )'\n    )) = jsonb_array_length(jsonb_path_query_array(\"trips\".\"snapshot\", '$.destinations[*]'))\n  "
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_subject": {
+          "name": "google_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile": {
+          "name": "profile",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_updated_at": {
+          "name": "profile_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "preferences": {
+          "name": "preferences",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"pushNotifications\":false,\"publicProfile\":false,\"currency\":\"INR\"}'::jsonb"
+        },
+        "preferences_updated_at": {
+          "name": "preferences_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "users_email_unique": {
+          "name": "users_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        },
+        "users_google_subject_unique": {
+          "name": "users_google_subject_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "google_subject"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "user_login_method": {
+          "name": "user_login_method",
+          "value": "(\"users\".\"password_hash\" IS NOT NULL) <> (\"users\".\"google_subject\" IS NOT NULL)"
+        },
+        "email_normalized": {
+          "name": "email_normalized",
+          "value": "\"users\".\"email\" = lower(trim(\"users\".\"email\"))"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

@@ -1,0 +1,90 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome-login
+- tapOn:
+    id: auth-email
+- inputText: ${EMAIL}
+- scrollUntilVisible:
+    element:
+      id: auth-password
+- tapOn:
+    id: auth-password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: auth-submit
+- tapOn:
+    id: auth-submit
+- runFlow:
+    when:
+      visible: "Save Password[?]"
+    commands:
+      - tapOn: "Not Now"
+- assertVisible: "Where to first[?]"
+- tapOn: "Plan your first trip"
+- tapOn:
+    id: trip-name
+- inputText: "Lake trip"
+- tapOn:
+    id: trip-destination
+- inputText: "Geneva"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: trip-save
+- tapOn:
+    id: trip-save
+- assertVisible: "Lake trip"
+- extendedWaitUntil:
+    visible:
+      id: changes-saved
+    timeout: 30000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Lake trip"
+    timeout: 15000
+- tapOn:
+    id: open-profile
+- scrollUntilVisible:
+    element:
+      id: logout
+- tapOn:
+    id: logout
+- assertVisible:
+    id: auth-submit
+- stopApp
+- launchApp
+- assertVisible:
+    id: auth-submit
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome-login
+- tapOn:
+    id: auth-email
+- inputText: ${EMAIL}
+- scrollUntilVisible:
+    element:
+      id: auth-password
+- tapOn:
+    id: auth-password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: auth-submit
+- tapOn:
+    id: auth-submit
+- runFlow:
+    when:
+      visible: "Save Password[?]"
+    commands:
+      - tapOn: "Not Now"
+- extendedWaitUntil:
+    visible: "Lake trip"
+    timeout: 15000

@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tripsee
+      POSTGRES_DB: tripsee
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local alphanumeric POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tripsee -d tripsee"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://tripsee:${POSTGRES_PASSWORD}@db:5432/tripsee
+      HOST: 0.0.0.0
+      TRIPSEE_GMAIL_USER: ${TRIPSEE_GMAIL_USER:-}
+      TRIPSEE_GMAIL_APP_PASSWORD: ${TRIPSEE_GMAIL_APP_PASSWORD:-}
+      TRIPSEE_OTP_KEY: ${TRIPSEE_OTP_KEY:-}
+      GOOGLE_WEB_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
+      PHOTON_URL: ${PHOTON_URL:-}
+      OSRM_DRIVING_URL: ${OSRM_DRIVING_URL:-}
+      OSRM_WALKING_URL: ${OSRM_WALKING_URL:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    init: true
+volumes:
+  pgdata:

@@ -1,0 +1,276 @@
+appId: ${APP_ID}
+---
+# Use verified EMAIL and MEMBER_EMAIL test accounts with PASSWORD and MEMBER_PASSWORD.
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome-login
+- tapOn:
+    id: auth-email
+- inputText: ${MEMBER_EMAIL}
+- scrollUntilVisible:
+    element:
+      id: auth-password
+- tapOn:
+    id: auth-password
+- inputText: ${MEMBER_PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: auth-submit
+- tapOn:
+    id: auth-submit
+- runFlow:
+    when:
+      visible: "Save Password[?]"
+    commands:
+      - tapOn: "Not Now"
+- assertVisible:
+    id: alerts-tab
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome-login
+- tapOn:
+    id: auth-email
+- inputText: ${EMAIL}
+- scrollUntilVisible:
+    element:
+      id: auth-password
+- tapOn:
+    id: auth-password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: auth-submit
+- tapOn:
+    id: auth-submit
+- runFlow:
+    when:
+      visible: "Save Password[?]"
+    commands:
+      - tapOn: "Not Now"
+- tapOn:
+    id: add-trip
+- tapOn:
+    id: trip-name
+- inputText: "Lake trip"
+- tapOn:
+    id: trip-destination
+- inputText: "Geneva"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: trip-save
+- tapOn:
+    id: trip-save
+- assertVisible: ".*Lake trip.*"
+- extendedWaitUntil:
+    visible:
+      id: changes-saved
+    timeout: 30000
+- tapOn: ".*Lake trip.*"
+- tapOn:
+    id: workspace-group
+- tapOn:
+    id: section-access
+- scrollUntilVisible:
+    element:
+      id: share-role-traveler
+- tapOn:
+    id: share-role-traveler
+- scrollUntilVisible:
+    element:
+      id: share-email
+- tapOn:
+    id: share-email
+- inputText: ${MEMBER_EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: share-invite
+- tapOn:
+    id: share-invite
+- scrollUntilVisible:
+    element:
+      id: share-revoke-1
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome-login
+- tapOn:
+    id: auth-email
+- inputText: ${MEMBER_EMAIL}
+- scrollUntilVisible:
+    element:
+      id: auth-password
+- tapOn:
+    id: auth-password
+- inputText: ${MEMBER_PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: auth-submit
+- tapOn:
+    id: auth-submit
+- runFlow:
+    when:
+      visible: "Save Password[?]"
+    commands:
+      - tapOn: "Not Now"
+- tapOn:
+    id: alerts-tab
+- tapOn:
+    id: alerts-shared
+- scrollUntilVisible:
+    element:
+      id: invitation-accept-1
+- tapOn:
+    id: invitation-accept-1
+- extendedWaitUntil:
+    visible:
+      id: shared-plan
+    timeout: 15000
+- assertVisible: ".*Lake trip.*"
+- scrollUntilVisible:
+    element:
+      id: day-1-add
+- tapOn:
+    id: day-1-add
+- tapOn:
+    id: activity-title
+- inputText: "Lake walk"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: save-activity
+- tapOn:
+    id: save-activity
+- tapOn: "Save plan"
+- extendedWaitUntil:
+    notVisible: "Save plan"
+    timeout: 15000
+- tapOn: "Polls"
+- scrollUntilVisible:
+    element:
+      id: poll-add
+    direction: DOWN
+- tapOn:
+    id: poll-add
+- scrollUntilVisible:
+    element:
+      id: poll-title
+    direction: DOWN
+- tapOn:
+    id: poll-title
+- inputText: "Take the lake ferry?"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: poll-type-yesno
+    direction: DOWN
+- tapOn:
+    id: poll-type-yesno
+- scrollUntilVisible:
+    element:
+      id: poll-create
+    direction: DOWN
+- tapOn:
+    id: poll-create
+- scrollUntilVisible:
+    element:
+      id: poll-1-choice-1
+    direction: UP
+- tapOn:
+    id: poll-1-choice-1
+- assertVisible: ".*Yes, 1 vote.*100%.*"
+- tapOn: "Expenses"
+- scrollUntilVisible:
+    element:
+      id: expense-add
+- tapOn:
+    id: expense-add
+- tapOn:
+    id: expense-title
+- inputText: "Boat fare"
+- hideKeyboard
+- tapOn:
+    id: expense-amount
+- inputText: "12.50"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: expense-save
+- tapOn:
+    id: expense-save
+- extendedWaitUntil:
+    notVisible:
+      id: expense-save
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: expense-entry-1
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome-login
+- tapOn:
+    id: auth-email
+- inputText: ${EMAIL}
+- scrollUntilVisible:
+    element:
+      id: auth-password
+- tapOn:
+    id: auth-password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: auth-submit
+- tapOn:
+    id: auth-submit
+- runFlow:
+    when:
+      visible: "Save Password[?]"
+    commands:
+      - tapOn: "Not Now"
+- tapOn: ".*Lake trip.*"
+- tapOn:
+    id: workspace-itinerary
+- scrollUntilVisible:
+    element:
+      text: "Lake walk"
+
+- tapOn:
+    id: workspace-group
+- tapOn:
+    id: section-polls
+- scrollUntilVisible:
+    element:
+      id: polls-shared
+    direction: DOWN
+- tapOn:
+    id: polls-shared
+- scrollUntilVisible:
+    element:
+      id: poll-1-choice-1
+    direction: DOWN
+- assertVisible: ".*Yes, 1 vote.*100%.*"
+- tapOn:
+    id: poll-1-choice-1
+- assertVisible: ".*Yes, 2 votes.*100%.*"
+- scrollUntilVisible:
+    element:
+      id: section-expenses
+    direction: UP
+- tapOn:
+    id: section-expenses
+- tapOn:
+    id: expenses-shared
+- scrollUntilVisible:
+    element:
+      text: ".*Owes.*6.25.*"
+- scrollUntilVisible:
+    element:
+      text: "Boat fare"

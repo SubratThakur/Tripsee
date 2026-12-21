@@ -1,0 +1,14 @@
+{
+  "name": "@tripsee/shared",
+  "private": true,
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "dependencies": {
+    "zod": "^4.1.0"
+  }
+}

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 310" width="420" height="310">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#081621"/><stop offset=".33" stop-color="#175271"/><stop offset=".62" stop-color="#EE8070"/><stop offset=".91" stop-color="#FFCC86"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#FBB383"/><stop offset=".22" stop-color="#3AB5BA"/><stop offset="1" stop-color="#0D334A"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#081621" stop-opacity="0"/><stop offset="1" stop-color="#081621"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#FFF6B7"/><stop offset="1" stop-color="#FFAA62"/></linearGradient>
+    <path id="fir" d="M0 0l-5 18 3-1-6 13 4-1-7 14h22L4 29l4 1-6-13 3 1Z"/>
+    <path id="star" fill="#FFE5BF" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H420V223H0Z"/>
+  <g fill="#FAF4DB">
+    <circle cx="40" cy="48" r="1"/><circle cx="253" cy="32" r=".8"/><circle cx="151" cy="74" r="1.2"/>
+    <circle cx="375" cy="89" r="1"/><circle cx="103" cy="68" r=".7"/><circle cx="174" cy="28" r=".8"/>
+    <circle cx="392" cy="35" r="1"/><circle cx="62" cy="87" r=".9"/><circle cx="276" cy="93" r=".7"/>
+    <use href="#star" x="86" y="42"/><use href="#star" x="350" y="61"/><use href="#star" x="216" y="93"/>
+  </g>
+  <circle fill="#FFB375" opacity=".13" cx="265" cy="164" r="62"/>
+  <circle fill="url(#sun)" cx="265" cy="164" r="47"/>
+  <path fill="#FFDBAD" opacity=".54" d="M174 135h86l-48-3-12-4-18 2Zm107 13h88l-34-4-14-6-18 5Zm-185-47h65l-19-3-10-5-15 4Z"/>
+  <path fill="#AC6471" d="M0 150 35 140 61 148 96 122 120 135 156 120 174 133 201 154 218 151 241 168 276 179 318 157 365 167 420 110V220H0Z"/>
+  <path fill="#735572" d="M0 122 74 154 121 144 175 174 197 168 217 178 241 182 261 193 300 167 327 140 355 150 420 108V220H0Z"/>
+  <path fill="#2C4664" d="M0 104 40 132 55 129 86 105 102 87 126 113 145 135 156 133 178 152 191 156 212 179 255 201H0Z"/>
+  <path fill="#F3B09B" d="m67 120 19-15 16-18 24 26 19 22-20-12-15-13 4 15-16-19-8 5 4-9Z"/>
+  <path fill="#4B5773" d="m107 117 7 8-4-15 15 13 20 12 11-2 22 19 13 4 21 23 32 18-70-17-15-13-15-6 4-7Z"/>
+  <path fill="#1C405B" d="M420 81 391 110 371 119 362 132 342 137 312 168 296 173 275 193 233 203H420Z"/>
+  <path fill="#32818C" d="m420 104-26 17-18 29-15 1-30 23-38 16 47-12 49-26Z"/>
+  <path fill="#175465" d="M0 149 46 151 87 166 106 164 125 171 166 175 209 200 250 204 279 198 319 184 357 178 420 157V216H0Z"/>
+  <path fill="url(#sea)" d="M0 204H420V310H0Z"/>
+  <path fill="#FFE3A2" opacity=".8" d="M184 205h142l-85 3 52 3-28 1-33-2zm18 10h76l-36 2 25 2-46-1zm11 9 42-1-14 3zm5 7h18l-10 2z"/>
+  <path fill="#A1E9D9" opacity=".7" d="M80 219h95l-52 2zm51 19h57l-21 2zm60 10h59l-38 2zm77-23h56l-20 2zm-16 13h30l-15 2zm-126 18h80l-23 2z"/>
+  <path fill="#0D3549" d="M0 143Q75 170 95 191L182 208 0 216ZM420 154 349 188 282 205 420 215Z"/>
+  <g fill="#fff3cb"><path d="m211 240 0-28-15 28zm3 0v-21l9 21z"/><path fill="#112536" d="M192 242h36l-6 5h-23z"/></g>
+  <g fill="#0A2334">
+    <path d="M0 187 109 224 148 248 0 259Zm420-30-46 50-51 12-60 15 157 3Z"/>
+    <use href="#fir" transform="translate(366 172) scale(.96)"/><use href="#fir" x="383" y="164"/>
+    <use href="#fir" transform="translate(346 194) scale(.6)"/><use href="#fir" x="74" y="179"/><use href="#fir" x="55" y="175"/>
+    <use href="#fir" transform="translate(96 201) scale(.58)"/>
+  </g>
+  <g fill="#081621">
+    <path d="M0 198 99 259 225 290 333 257 420 198V310H0Z"/>
+    <use href="#fir" transform="translate(16 116) scale(2.6)"/><use href="#fir" transform="translate(43 151) scale(2)"/>
+    <use href="#fir" transform="translate(69 192) scale(1.4)"/><use href="#fir" x="97" y="218"/>
+    <use href="#fir" transform="translate(409 119) scale(2.6)"/><use href="#fir" transform="translate(383 164) scale(1.7)"/>
+    <use href="#fir" transform="translate(358 189) scale(1.5)"/><use href="#fir" x="327" y="223"/>
+  </g>
+  <path fill="url(#shade)" d="M0 235H420V310H0Z"/>
+</svg>

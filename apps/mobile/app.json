@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "TripSee",
+    "slug": "tripsee-mobile",
+    "scheme": "tripsee",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#081621",
+        "foregroundImage": "./assets/adaptive.png"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#081621",
+          "image": "./assets/mark.png",
+          "imageWidth": 104,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "TripSee needs access to your photos so you can set a custom trip cover image."
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#081621"
+  }
+}

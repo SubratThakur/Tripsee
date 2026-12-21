@@ -1,0 +1,22 @@
+{
+  "name": "tripsee",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "setup:email": "node scripts/setup-email.mjs",
+    "setup:google": "node scripts/setup-google.mjs",
+    "dev:mobile": "pnpm --filter @tripsee/mobile dev",
+    "dev:mobile:clear": "pnpm --filter @tripsee/mobile dev --clear",
+    "ios:mobile": "pnpm --filter @tripsee/mobile ios",
+    "android:mobile": "pnpm --filter @tripsee/mobile android",
+    "dev:api": "pnpm --filter @tripsee/api dev",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test --force"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  }
+}

@@ -1,0 +1,121 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome-login
+- tapOn:
+    id: auth-email
+- inputText: ${EMAIL}
+- scrollUntilVisible:
+    element:
+      id: auth-password
+- tapOn:
+    id: auth-password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: auth-submit
+- tapOn:
+    id: auth-submit
+- runFlow:
+    when:
+      visible: "Save Password[?]"
+    commands:
+      - tapOn: "Not Now"
+- tapOn:
+    id: add-trip
+- tapOn:
+    id: trip-name
+- inputText: "Seine walk"
+- hideKeyboard
+- tapOn:
+    id: trip-destination-pin-1
+- tapOn:
+    id: place-query
+- inputText: "48.8584, 2.2945"
+- hideKeyboard
+- tapOn:
+    id: place-search
+- tapOn:
+    id: place-result-1
+- tapOn:
+    id: place-confirm
+- assertVisible:
+    id: trip-destination-clear-1
+- scrollUntilVisible:
+    element:
+      id: trip-destination-add
+- tapOn:
+    id: trip-destination-add
+- scrollUntilVisible:
+    element:
+      id: trip-destination-pin-2
+- tapOn:
+    id: trip-destination-pin-2
+- tapOn:
+    id: place-query
+- inputText: "48.8606, 2.3376"
+- hideKeyboard
+- tapOn:
+    id: place-search
+- tapOn:
+    id: place-result-1
+- tapOn:
+    id: place-confirm
+- scrollUntilVisible:
+    element:
+      id: trip-duration
+- tapOn:
+    id: trip-duration
+- inputText: "2"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: trip-save
+- tapOn:
+    id: trip-save
+- assertVisible: ".*Seine walk.*"
+- extendedWaitUntil:
+    visible:
+      id: changes-saved
+    timeout: 30000
+- tapOn: ".*Seine walk.*"
+- tapOn:
+    id: workspace-map
+- scrollUntilVisible:
+    element:
+      id: route-plan
+- tapOn:
+    id: route-plan
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: route-search
+- tapOn:
+    id: route-search
+- tapOn:
+    id: place-query
+- inputText: "Parsi"
+- extendedWaitUntil:
+    visible:
+      id: place-result-1
+    timeout: 7000
+- tapOn:
+    id: place-result-1
+- tapOn:
+    id: route-add-day-2
+- tapOn:
+    id: route-add
+- scrollUntilVisible:
+    element:
+      id: save-activity
+- tapOn:
+    id: save-activity
+- tapOn:
+    id: workspace-itinerary
+- scrollUntilVisible:
+    element:
+      id: day-2-item-1
+- assertVisible: "Paris"
