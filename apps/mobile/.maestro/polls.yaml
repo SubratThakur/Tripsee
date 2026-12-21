@@ -89,6 +89,11 @@ appId: ${APP_ID}
 - assertVisible: ".*No, 1 vote.*100%.*"
 - scrollUntilVisible:
     element:
+      id: poll-1-actions
+- tapOn:
+    id: poll-1-actions
+- scrollUntilVisible:
+    element:
       id: poll-1-close
     direction: DOWN
 - tapOn:

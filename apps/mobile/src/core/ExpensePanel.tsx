@@ -1,4 +1,4 @@
-import { PanelButton as Button } from "./PanelControls";
+import { Disclosure, PanelButton as Button } from "./PanelControls";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -146,12 +146,13 @@ function ExpenseEditor({ ledger, busy, onChange, close, entry, name }: EditorPro
       <Text accessibilityRole="header" style={s.heading}>{entry ? "Edit expense" : "New expense"}</Text>
       <Field label="Title" id="expense-title" busy={busy} value={title} set={setTitle} maxLength={200} />
       <Field label={`Amount (${ledger.currency})`} id="expense-amount" money busy={busy} value={amount} set={setAmount} />
-      <Text style={s.hint}>Category</Text>
-      <View style={s.row}>
+      <Disclosure id="expense-category" title="Category" summary={category}>
+        <View style={s.row}>
         {expenseCategory.options.map(item => (
           <Button key={item} text={item} disabled={busy} selected={item === category} onPress={() => setCategory(item)} />
         ))}
       </View>
+      </Disclosure>
       <Text style={s.hint}>Paid by</Text>
       <View style={s.row}>
         {participants.filter(p => p.active || p.id === entry?.paidBy).map((p, index) => (
@@ -251,7 +252,7 @@ export function ExpensePanel(props: Props) {
         {busy && <ActivityIndicator accessibilityLabel="Updating expenses" color={colors.mint} />}
         {canWrite && !editor && (
           <View style={s.row}>
-            <Button primary text="+ Expense" id="expense-add" disabled={busy} onPress={() => setEditor("add")} />
+            <Button primary text="Add expense" id="expense-add" disabled={busy} onPress={() => setEditor("add")} />
             {ledger.role === "owner" && (
               <Button text="Budget" id="expense-settings" disabled={busy} onPress={() => setEditor("settings")} />
             )}
@@ -260,7 +261,7 @@ export function ExpensePanel(props: Props) {
       </View>
       {editor === "add" && canWrite && <ExpenseEditor {...props} close={close} name={name} />}
       {editor === "settings" && canWrite && ledger.role === "owner" && <Settings {...props} close={close} />}
-      {ledger.entries.length === 0 ? (
+      {editor === "add" || editor === "settings" ? null : ledger.entries.length === 0 ? (
         <Text style={s.hint}>No expenses yet.{canWrite ? " Add a cost and choose who paid to see balances." : " Balances will appear after the first expense."}</Text>
       ) : (
         <>
@@ -300,28 +301,32 @@ export function ExpensePanel(props: Props) {
                   <Text style={s.title}>{entry.title}</Text>
                   <Text style={s.amount}>{money(entry.amountMinor)}</Text>
                 </View>
-                {entry.kind === "repayment" ? (
-                  <Text style={s.hint}>{name(entry.paidBy)} repaid {name(entry.sharedWith[0])}</Text>
-                ) : (
-                  <View style={s.tight}>
-                    <Text style={s.hint}>{entry.category} · Paid by {name(entry.paidBy)} · {entry.splitType === "equal" ? "Equal" : "Custom"} split</Text>
-                    {Array.from(splitAmounts(entry), ([id, amount]) => (
-                      <Text key={id} style={s.hint}>{name(id)} · {money(amount)}</Text>
-                    ))}
-                  </View>
-                )}
-                {!!entry.notes && <Text style={s.hint}>{entry.notes}</Text>}
-                <Text style={s.hint}>{new Date(entry.createdAt).toLocaleDateString()}{shared ? ` · Added by ${name(entry.createdBy)}` : ""}</Text>
-                {canManage && (
-                  <View style={s.row}>
-                    {entry.kind === "expense" && (
-                      <Button id={`expense-edit-${index + 1}`} text="Edit" label={`Edit ${entry.title}`} disabled={locked}
-                        onPress={() => setEditor({ id: entry.id })} />
-                    )}
-                    <Button id={`expense-delete-${index + 1}`} text="Delete" label={`Delete ${entry.title}`} danger disabled={locked}
-                      onPress={() => remove(entry)} />
-                  </View>
-                )}
+                <Disclosure id={`expense-details-${index + 1}`} title={entry.kind === "repayment" ? "Payment details" : "Expense details"}
+                  summary={entry.kind === "repayment" ? `${name(entry.paidBy)} repaid ${name(entry.sharedWith[0])}` :
+                    `${entry.category} · Paid by ${name(entry.paidBy)}`}>
+                  {entry.kind === "repayment" ? (
+                    <Text style={s.hint}>{name(entry.paidBy)} repaid {name(entry.sharedWith[0])}</Text>
+                  ) : (
+                    <View style={s.tight}>
+                      <Text style={s.hint}>{entry.category} · Paid by {name(entry.paidBy)} · {entry.splitType === "equal" ? "Equal" : "Custom"} split</Text>
+                      {Array.from(splitAmounts(entry), ([id, amount]) => (
+                        <Text key={id} style={s.hint}>{name(id)} · {money(amount)}</Text>
+                      ))}
+                    </View>
+                  )}
+                  {!!entry.notes && <Text style={s.hint}>{entry.notes}</Text>}
+                  <Text style={s.hint}>{new Date(entry.createdAt).toLocaleDateString()}{shared ? ` · Added by ${name(entry.createdBy)}` : ""}</Text>
+                  {canManage && (
+                    <View style={s.row}>
+                      {entry.kind === "expense" && (
+                        <Button id={`expense-edit-${index + 1}`} text="Edit" label={`Edit ${entry.title}`} disabled={locked}
+                          onPress={() => setEditor({ id: entry.id })} />
+                      )}
+                      <Button id={`expense-delete-${index + 1}`} text="Delete" label={`Delete ${entry.title}`} danger disabled={locked}
+                        onPress={() => remove(entry)} />
+                    </View>
+                  )}
+                </Disclosure>
               </View>
             );
           })}

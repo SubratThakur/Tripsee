@@ -2,7 +2,7 @@ import { MotionModal as Modal, useMotion } from "../theme/Motion";
 import { AccessPanel, SharingHub } from "./Sharing";
 import { GoogleLogin } from "./GoogleLogin";
 import { sharingApi } from "../api/sharing";
-import { PanelButton } from "./PanelControls";
+import { Disclosure, PanelButton, SheetHeader } from "./PanelControls";
 import { SharedTrip } from "./SharedTrip";
 import { OfflineTrips } from "./OfflineTrips";
 import { LaunchScreen } from "./LaunchScreen";
@@ -116,6 +116,8 @@ function TripApp({ offlineNotice, session, onLogout, invite, onConsumed, introDo
   const { state, actions, isHydrated, storageError, retryHydration } = usePersistedAppState(session);
   const [screen, setScreen] = useState<AppScreen>(session ? "feed" : "login");
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [feedFilters, setFeedFilters] = useState({ query: "", category: "all" });
+  const [profileOrigin, setProfileOrigin] = useState<"feed" | "notifications">("feed");
   const [detailsOrigin, setDetailsOrigin] = useState<AppScreen>("feed");
   const [showCreateTripModal, setShowCreateTripModal] = useState(false);
 
@@ -208,10 +210,12 @@ function TripApp({ offlineNotice, session, onLogout, invite, onConsumed, introDo
           warning={storageError ?? sync.lastError}
           pendingSync={sync.pendingCount > 0}
           autoRefreshing={sync.foregroundRefreshing}
+          filters={feedFilters}
+          setFilters={setFeedFilters}
           onOpenTrip={(tripId) => openTrip(tripId, "feed")}
           onLike={actions.toggleTripLike}
           onRefresh={sync.refresh}
-          onOpenProfile={() => setScreen("profile")}
+          onOpenProfile={() => { setProfileOrigin("feed"); setScreen("profile"); }}
         />
       ) : null}
 
@@ -226,7 +230,7 @@ function TripApp({ offlineNotice, session, onLogout, invite, onConsumed, introDo
           seenAt={state.notificationsSeenAt}
           pendingSync={sync.pendingCount > 0}
           onOpenTrip={(tripId) => openTrip(tripId, "notifications")}
-          onOpenProfile={() => setScreen("profile")}
+          onOpenProfile={() => { setProfileOrigin("notifications"); setScreen("profile"); }}
           onMarkSeen={actions.markNotificationsSeen}
         />
       ) : null}
@@ -236,7 +240,7 @@ function TripApp({ offlineNotice, session, onLogout, invite, onConsumed, introDo
           user={state.user}
           trips={state.trips}
           preferences={state.preferences}
-          onBack={() => setScreen("feed")}
+          onBack={() => setScreen(profileOrigin)}
           onOpenTrip={(tripId) => openTrip(tripId, "profile")}
           onSaveUser={actions.saveUser}
           onUpdatePreferences={actions.updatePreferences}
@@ -287,6 +291,7 @@ function TripApp({ offlineNotice, session, onLogout, invite, onConsumed, introDo
             comments: [],
           });
           setShowCreateTripModal(false);
+          setFeedFilters({ query: "", category: "all" });
           setScreen("feed");
         }}
       />
@@ -462,6 +467,8 @@ function TripsFeedScreen({
   autoRefreshing,
   onOpenTrip,
   onLike,
+  filters,
+  setFilters,
   onRefresh,
   onOpenProfile,
 }: {
@@ -472,18 +479,19 @@ function TripsFeedScreen({
   warning?: string | null;
   pendingSync: boolean;
   autoRefreshing: boolean;
+  filters: { query: string; category: string };
+  setFilters: (filters: { query: string; category: string }) => void;
   onOpenTrip: (tripId: string) => void;
   onLike: (tripId: string) => void;
   onRefresh: () => Promise<void>;
   onOpenProfile: () => void;
 }) {
-  const [activeCategory, setActiveCategory] = useState("all");
-  const [query, setQuery] = useState("");
+  const { query, category: activeCategory } = filters;
   const [refreshing, setRefreshing] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const filtering = !!query.trim() || activeCategory !== "all";
   function clearFilters() {
-    setQuery("");
-    setActiveCategory("all");
+    setFilters({ category: "all", query: "" });
   }
 
   const filteredTrips = useMemo(() => {
@@ -558,14 +566,19 @@ function TripsFeedScreen({
             {trips.length > 0 && <View style={styles.searchBar}>
               <Ionicons name="search" size={20} color={colors.textSecondary} />
               <TextInput testID="trip-search" accessibilityLabel="Search trips and destinations" style={styles.searchInput}
-                value={query} onChangeText={setQuery} placeholder="Search trips and destinations"
+                value={query} onChangeText={value => setFilters({ ...filters, query: value })} placeholder="Search trips and destinations"
                 placeholderTextColor={colors.textTertiary} returnKeyType="search" />
               {!!query && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
-                onPress={() => setQuery("")} style={styles.iconButton}>
+                onPress={() => setFilters({ ...filters, query: "" })} style={styles.iconButton}>
                 <Ionicons name="close-circle" size={21} color={colors.textSecondary} />
               </Pressable>}
+              <Pressable testID="trip-filters" accessibilityRole="button" accessibilityLabel="Filter trips"
+                accessibilityState={{ expanded: showFilters, selected: activeCategory !== "all" }}
+                style={styles.iconButton} onPress={() => setShowFilters(value => !value)}>
+                <Ionicons name="options-outline" size={23} color={activeCategory === "all" ? colors.textSecondary : colors.mint} />
+              </Pressable>
             </View>}
-            {trips.length > 0 &&
+            {trips.length > 0 && showFilters &&
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -577,7 +590,7 @@ function TripsFeedScreen({
                 return (
                   <Pressable
                     key={cat.id}
-                    onPress={() => setActiveCategory(cat.id)}
+                    onPress={() => setFilters({ ...filters, category: cat.id })}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
@@ -587,6 +600,12 @@ function TripsFeedScreen({
                 );
               })}
             </ScrollView>}
+            {!showFilters && activeCategory !== "all" && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear category filter" onPress={() => setFilters({ ...filters, category: "all" })}
+                style={[styles.chip, { alignSelf: "flex-start" }]}>
+                <Text style={styles.chipText}>{categories.find(c => c.id === activeCategory)?.label}  ×</Text>
+              </Pressable>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -610,6 +629,34 @@ function TripsFeedScreen({
         }
       />
     </SafeAreaView>
+  );
+}
+
+function CoverStats({ trip }: { trip: Trip }) {
+  const destinations = destinationsFor(trip).length;
+  const days = trip.totalDays ?? itineraryLength(trip);
+  const { travelers } = trip;
+  const label = [
+    destinations === 1 ? "1 destination" : `${destinations} destinations`,
+    days === 1 ? "1 day" : `${days} days`,
+    travelers === 1 ? "1 traveler" : `${travelers} travelers`,
+  ].join(", ");
+
+  return (
+    <View testID="trip-cover-stats" accessible accessibilityLabel={label} style={styles.coverStats}>
+      <View style={styles.coverStat}>
+        <Ionicons name="location-outline" size={19} color={colors.onImage} />
+        <Text style={styles.coverCount}>{destinations}</Text>
+      </View>
+      <View style={styles.coverStat}>
+        <Ionicons name="calendar-outline" size={18} color={colors.onImage} />
+        <Text style={styles.coverCount}>{days}</Text>
+      </View>
+      <View style={styles.coverStat}>
+        <Ionicons name="people-outline" size={20} color={colors.onImage} />
+        <Text style={styles.coverCount}>{travelers}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -650,16 +697,10 @@ function TripCard({
           </View>
         </ImageBackground>
         <View style={styles.tripBody}>
-          <View style={styles.statRow}>
-            <StatChip icon="calendar-outline" label={duration} />
-            <StatChip icon="people-outline" label={travelers} />
-            {!!trip.comments.length && <StatChip icon="chatbubble-outline" label={String(trip.comments.length)} />}
-          </View>
-          {!!trip.summary && <Text style={styles.tripSummary} numberOfLines={2}>{trip.summary}</Text>}
-          {progress && <Text style={styles.progressLabel}>{progress}</Text>}
           <View style={styles.tripFooterRow}>
-            <Text style={styles.byText} numberOfLines={1}>{trip.startDate ? formatShortDate(trip.startDate) : trip.createdBy === currentUser ? "My trip" : "By " + trip.createdBy}</Text>
-            <Text style={styles.openText}>View trip  →</Text>
+            <Ionicons name="calendar-outline" size={16} color={colors.mint} />
+            <Text style={styles.byText}>{[trip.startDate && formatShortDate(trip.startDate), duration, travelers].filter(Boolean).join(" · ")}</Text>
+            <Ionicons name="chevron-forward" size={17} color={colors.textSecondary} />
           </View>
         </View>
       </Pressable>
@@ -743,6 +784,12 @@ function TripDetailsScreen({
 
   const actionButtons = (
     <View style={styles.heroActionsRight}>
+      {cat === "overview" && isCoreMember && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Change cover" style={({ pressed }) => [styles.circleBtn, pressed && styles.pressed]}
+          onPress={() => setCoverPickerOpen(true)}>
+          <Ionicons name="camera-outline" size={22} color={colors.onImage} />
+        </Pressable>
+      )}
       {!isCoreMember ? (
         <Pressable
           style={[styles.followPill, isFollowing && styles.followPillActive]}
@@ -763,7 +810,6 @@ function TripDetailsScreen({
         accessibilityRole="button" accessibilityLabel="Like trip" accessibilityState={{ selected: hasLiked }}
         style={[styles.circleBtn, hasLiked && styles.heartBtnActive]}
         onPress={() => actions.toggleTripLike(trip.id)}
-        hitSlop={10}
       >
         <Ionicons name={hasLiked ? "heart" : "heart-outline"} size={22} color={hasLiked ? colors.like : colors.onImage} />
       </Pressable>
@@ -790,17 +836,10 @@ function TripDetailsScreen({
           <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.circleBtnSolid} onPress={onBack}>
             <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
           </Pressable>
+          <Text accessibilityRole="header" style={styles.itinTitle} numberOfLines={2}>{trip.name}</Text>
           {actionButtons}
         </View>
-        <View style={styles.itinTitleWrap}>
-          <Text style={styles.itinTitle} numberOfLines={1}>
-            {trip.name}
-          </Text>
-          <Text style={styles.itinDestination} numberOfLines={1}>
-            {routeLabel(trip)}
-          </Text>
-        </View>
-        <WorkspaceNav cat={cat} section={section} onSelectCat={selectCat} onSelectSection={setSection} variant="top" />
+        <WorkspaceNav cat={cat} section={section} onSelectCat={selectCat} onSelectSection={setSection} />
       </SafeAreaView>
     </View>
   );
@@ -845,21 +884,12 @@ function TripDetailsScreen({
                 {actionButtons}
               </View>
               <View style={styles.heroBottom}>
-                <View style={styles.heroBottomRow}>
-                  <View style={styles.pill}>
-                    <Text style={styles.pillText}>{trip.visibility === "public" ? "Public trip" : "Private trip"}</Text>
-                  </View>
-                  {isCoreMember ? (
-                    <Pressable accessibilityRole="button" style={styles.coverEditPill} onPress={() => setCoverPickerOpen(true)} hitSlop={8}>
-                      <Ionicons name="camera" size={14} color={colors.onImage} />
-                      <Text style={styles.coverEditText}>Change cover</Text>
-                    </Pressable>
-                  ) : null}
+                <View style={styles.coverStat}>
+                  <Ionicons name={trip.visibility === "public" ? "globe-outline" : "lock-closed-outline"} size={14} color={colors.onImage} />
+                  <Text style={styles.pillText}>{trip.visibility === "public" ? "Public trip" : "Private trip"}</Text>
                 </View>
-                <Text style={styles.heroTitle}>{trip.name}</Text>
-                <Text style={styles.heroDestination} numberOfLines={2}>
-                  {trip.destinations && trip.destinations.length > 1 ? `${trip.destinations.length} destinations` : trip.destination}
-                </Text>
+                <Text accessibilityRole="header" style={styles.heroTitle}>{trip.name}</Text>
+                <CoverStats trip={trip} />
               </View>
             </SafeAreaView>
           </ImageBackground>
@@ -894,7 +924,18 @@ function TripDetailsScreen({
   );
 }
 
-/* ------------------------- Cover picker ------------------------- */
+function SettingAction({ id, icon, label, danger, disabled, onPress }: {
+  id: string; icon: React.ComponentProps<typeof Ionicons>["name"]; label: string;
+  danger?: boolean; disabled?: boolean; onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" testID={id} accessibilityLabel={label} accessibilityState={{ disabled }}
+      disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.settingAction, (pressed || disabled) && styles.pressed]}>
+      <Ionicons name={icon} size={21} color={danger ? colors.danger : colors.mint} />
+      <Text style={[styles.uploadRowText, danger && { color: colors.danger }]}>{label}</Text>
+    </Pressable>
+  );
+}
 
 function TripSettings({ trip, actions, onBack, onClose, onToggleLock, lockBusy }: {
   trip: Trip;
@@ -905,9 +946,11 @@ function TripSettings({ trip, actions, onBack, onClose, onToggleLock, lockBusy }
   lockBusy: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(trip.name);
   const [stops, setStops] = useState(() => destinationsFor(trip));
   const [duration, setDuration] = useState(() => String(itineraryLength(trip)));
+  const [startDate, setStartDate] = useState(trip.startDate);
 
   function save() {
     if (!name.trim() || name.trim().length > 200) {
@@ -920,9 +963,9 @@ function TripSettings({ trip, actions, onBack, onClose, onToggleLock, lockBusy }
     }
     const route = routeFields(stops);
     if (typeof route === "string") return Alert.alert("Check the route", route);
-    const dates = durationFields(duration, trip);
+    const dates = durationFields(duration, { ...trip, startDate });
     if (typeof dates === "string") return Alert.alert("Check trip duration", dates);
-    actions.updateTripMeta(trip.id, { ...route, ...dates, name: name.trim() });
+    actions.updateTripMeta(trip.id, { ...route, ...dates, startDate, name: name.trim() });
     onClose();
   }
 
@@ -944,6 +987,14 @@ function TripSettings({ trip, actions, onBack, onClose, onToggleLock, lockBusy }
     onBack();
   }
 
+  function changeVisibility() {
+    if (trip.visibility === "public") return actions.togglePublish(trip.id);
+    Alert.alert("Make trip public?", trip.name, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Make public", onPress: () => actions.togglePublish(trip.id) },
+    ]);
+  }
+
   function remove() {
     Alert.alert("Delete trip?", "This removes the entire trip and revokes all shared access when it syncs.", [
       { text: "Cancel", style: "cancel" },
@@ -954,33 +1005,48 @@ function TripSettings({ trip, actions, onBack, onClose, onToggleLock, lockBusy }
     ]);
   }
 
-  return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+  function cancelEdit() {
+    setName(trip.name);
+    setStops(destinationsFor(trip));
+    setDuration(String(itineraryLength(trip)));
+    setStartDate(trip.startDate);
+    setEditing(false);
+  }
+
+  return <Modal visible transparent animationType="slide" onRequestClose={editing ? cancelEdit : onClose}>
     <KeyboardAvoidingView style={styles.modalKav} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={styles.modalOverlay}>
         <View testID="trip-settings-sheet" accessibilityViewIsModal style={[styles.modalCard, { paddingBottom: spacing.lg + insets.bottom }]}>
-          <View style={styles.modalHandle} />
-          <View style={styles.heroTopRow}>
-            <Text accessibilityRole="header" style={styles.modalTitle}>Trip settings</Text>
-            <Pressable testID="close-trip-settings" accessibilityRole="button" accessibilityLabel="Close trip settings" style={styles.circleBtnSolid} onPress={onClose}>
-              <Ionicons name="close" size={22} color={colors.textPrimary} />
-            </Pressable>
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-            contentContainerStyle={{ gap: spacing.md, paddingVertical: spacing.md }}>
-            {onToggleLock && <PanelButton id="toggle-itinerary-lock" text={trip.itineraryLocked ? "Unlock itinerary" : "Lock itinerary"}
-              disabled={lockBusy} onPress={onToggleLock} />}
-            <PanelButton id="trip-visibility" text={trip.visibility === "public" ? "Make trip private" : "Make trip public"}
-              onPress={() => actions.togglePublish(trip.id)} />
-            <InputField label="Trip name" placeholder="Trip name" value={name} onChangeText={setName} />
-            {trip.itineraryLocked ? <Text style={styles.hintText}>Unlock the itinerary to change destinations or duration.</Text> : <>
-              <DestinationEditor trip={trip} stops={stops} onChange={setStops} />
-              <InputField testID="trip-duration" label="Duration (days)" placeholder="5" value={duration} onChangeText={setDuration} keyboardType="numeric" />
-            </>}
-            <View style={styles.modalActionsRow}>
-              <Pressable accessibilityRole="button" testID="manage-save" style={styles.saveBtn} onPress={save}><Text style={styles.saveBtnText}>Save trip details</Text></Pressable>
+          {editing ? (
+            <SheetHeader title="Edit trip" action="Save" cancel={cancelEdit} save={save}
+              cancelId="manage-cancel" saveId="manage-save" disabled={!name.trim() || lockBusy} />
+          ) : (
+            <View style={styles.heroTopRow}>
+              <Text accessibilityRole="header" style={styles.modalTitle}>Trip settings</Text>
+              <Pressable testID="close-trip-settings" accessibilityRole="button" accessibilityLabel="Close trip settings"
+                style={styles.circleBtnSolid} onPress={onClose}>
+                <Ionicons name="close" size={22} color={colors.textPrimary} />
+              </Pressable>
             </View>
-            <Pressable accessibilityRole="button" testID="duplicate-trip" style={styles.editBtn} onPress={duplicate}><Text style={styles.editBtnText}>Duplicate saved plan without dates</Text></Pressable>
-            <Pressable accessibilityRole="button" style={styles.logoutBtn} onPress={remove}><Text style={styles.logoutText}>Delete trip</Text></Pressable>
+          )}
+          <ScrollView key={editing ? "edit" : "menu"} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+            contentContainerStyle={{ gap: spacing.md, paddingVertical: spacing.md }}>
+            {editing ? <>
+              <InputField label="Trip name" placeholder="Trip name" value={name} onChangeText={setName} />
+              {trip.itineraryLocked ? <Text style={styles.hintText}>Unlock the itinerary to change dates, duration or destinations.</Text> : <>
+                <DateField label="Start date" value={startDate} onChange={setStartDate} />
+                <InputField testID="trip-duration" label="Duration (days)" placeholder="5" value={duration} onChangeText={setDuration} keyboardType="numeric" />
+                <DestinationEditor trip={trip} stops={stops} onChange={setStops} />
+              </>}
+            </> : <>
+              <SettingAction id="manage-trip" icon="create-outline" label="Edit trip details" disabled={lockBusy} onPress={() => setEditing(true)} />
+              {onToggleLock && <SettingAction id="toggle-itinerary-lock" icon={trip.itineraryLocked ? "lock-open-outline" : "lock-closed-outline"}
+                label={trip.itineraryLocked ? "Unlock itinerary" : "Lock itinerary"} disabled={lockBusy} onPress={onToggleLock} />}
+              <SettingAction id="trip-visibility" icon={trip.visibility === "public" ? "eye-off-outline" : "globe-outline"}
+                label={trip.visibility === "public" ? "Make trip private" : "Make trip public"} onPress={changeVisibility} />
+              <SettingAction id="duplicate-trip" icon="copy-outline" label="Duplicate without dates" onPress={duplicate} />
+              <SettingAction id="delete-trip" icon="trash-outline" label="Delete trip" danger onPress={remove} />
+            </>}
           </ScrollView>
         </View>
       </View>
@@ -1089,11 +1155,6 @@ function ProfileScreen({
 
   const createdTrips = useMemo(() => API_CONFIG.enabled ? trips : trips.filter((t) => t.createdBy === user.fullName), [trips, user.fullName]);
   const likedTrips = useMemo(() => trips.filter((t) => t.likedBy.includes(user.fullName)), [trips, user.fullName]);
-  const commentsCount = useMemo(
-    () => trips.reduce((sum, t) => sum + t.comments.filter((c) => c.author === user.fullName).length, 0),
-    [trips, user.fullName]
-  );
-
   const shownTrips = tab === "created" ? createdTrips : likedTrips;
 
   function saveProfile() {
@@ -1122,6 +1183,33 @@ function ProfileScreen({
     setGender(user.gender);
     setPhone(user.phone ?? "");
     setEditing(false);
+  }
+
+  if (editing) {
+    return (
+      <SafeAreaView style={styles.screenSafe} edges={["top", "left", "right"]}>
+        <View style={styles.profileContent}>
+          <SheetHeader title="Edit profile" cancel={cancelEdit} save={saveProfile} action="Save"
+            cancelId="profile-cancel" saveId="profile-save" disabled={!fullName.trim()} />
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive"
+          contentContainerStyle={[styles.profileContent, { paddingBottom: spacing.xl }]}>
+          <View style={styles.settingsCard}>
+            <InputField label="Full Name" value={fullName} onChangeText={setFullName} placeholder="Your name" />
+            <InputField label="Home City" value={homeCity} onChangeText={setHomeCity} placeholder="e.g. Bengaluru" />
+            <InputField label="Bio" value={bio} onChangeText={setBio} placeholder="A line about your travel style" />
+            <InputField
+              label="Phone"
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="+91 98XXXXXXXX"
+              keyboardType="phone-pad"
+            />
+            {API_CONFIG.enabled && <GenderField value={gender} choose={setGender} />}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
   }
 
   return (
@@ -1156,43 +1244,10 @@ function ProfileScreen({
 
           {user.bio ? <Text style={styles.profileBio}>{user.bio}</Text> : null}
 
-          <View style={styles.profileStatsRow}>
-            <StatCard value={String(createdTrips.length)} label="Trips" />
-            <StatCard value={String(likedTrips.length)} label="Liked" />
-            <StatCard value={String(commentsCount)} label="Comments" />
-          </View>
-
-          {!editing ? (
-            <Pressable accessibilityRole="button" style={styles.editBtn} onPress={() => setEditing(true)}>
-              <Text style={styles.editBtnText}>Edit profile</Text>
-            </Pressable>
-          ) : null}
+          <Pressable accessibilityRole="button" style={styles.editBtn} onPress={() => setEditing(true)}>
+            <Text style={styles.editBtnText}>Edit profile</Text>
+          </Pressable>
         </View>
-
-        {editing ? (
-          <View style={styles.settingsCard}>
-            <Text style={styles.sectionHeading}>Edit profile</Text>
-            <InputField label="Full Name" value={fullName} onChangeText={setFullName} placeholder="Your name" />
-            <InputField label="Home City" value={homeCity} onChangeText={setHomeCity} placeholder="e.g. Bengaluru" />
-            <InputField label="Bio" value={bio} onChangeText={setBio} placeholder="A line about your travel style" />
-            <InputField
-              label="Phone"
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="+91 98XXXXXXXX"
-              keyboardType="phone-pad"
-            />
-            {API_CONFIG.enabled && <GenderField value={gender} choose={setGender} />}
-            <View style={styles.modalActionsRow}>
-              <Pressable accessibilityRole="button" style={styles.ghostBtn} onPress={cancelEdit}>
-                <Text style={styles.ghostBtnText}>Cancel</Text>
-              </Pressable>
-              <Pressable style={styles.saveBtn} onPress={saveProfile}>
-                <Text style={styles.saveBtnText}>Save changes</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
 
         <View style={styles.profileTabRow}>
           <Pressable
@@ -1342,8 +1397,40 @@ function CreateTripModal({
     setSummary("");
   }
 
+  function cancel() {
+    reset();
+    onClose();
+  }
+
+  function submit() {
+    if (!name.trim() || name.trim().length > 200) {
+      return Alert.alert("Enter a trip name", "Use up to 200 characters.");
+    }
+    const route = routeFields(stops);
+    if (typeof route === "string") return Alert.alert("Check the route", route);
+    if (summary.length > 4096) {
+      return Alert.alert("Shorten your summary", "Use up to 4,096 characters.");
+    }
+    if (!validDays || !Number.isInteger(Number(travelers)) || Number(travelers) < 1 || Number(travelers) > 1000) {
+      return Alert.alert("Check the trip details", "Enter 1–365 days or leave duration blank, and 1–1,000 travelers.");
+    }
+    onCreate({
+      name: name.trim(),
+      ...route,
+      totalDays: durationNum,
+      visibility: "private",
+      travelers: Math.max(1, Number(travelers || "1")),
+      currency,
+      summary: summary.trim() || undefined,
+      coverImage: undefined,
+      startDate,
+      endDate: startDate ? deriveEndDate(startDate, durationNum) : undefined,
+    });
+    reset();
+  }
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={pinStop ? () => setPinStopId(undefined) : onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={pinStop ? () => setPinStopId(undefined) : cancel}>
       {visible && pinStop && <LocationPicker
         initialQuery={pinStop.name}
         initial={pinStop.lat != null && pinStop.lng != null
@@ -1358,15 +1445,15 @@ function CreateTripModal({
         behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { paddingBottom: spacing.lg + insets.bottom }]}>
-            <View style={styles.modalHandle} />
+            <SheetHeader title="New trip" action="Create" cancel={cancel} save={submit}
+              cancelId="trip-cancel" saveId="trip-save" disabled={!name.trim() || stops.some(stop => !stop.name.trim())} />
             <ScrollView
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
               contentContainerStyle={{ gap: spacing.md }}
             >
-            <Text style={styles.modalTitle}>New trip</Text>
-            <Text style={styles.modalSub}>Only a name and destination are required.</Text>
+            <Text style={styles.authCardSub}>Only a name and destination are required.</Text>
 
             <InputField testID="trip-name" label="Trip name" value={name} onChangeText={setName} placeholder="Monsoon Escape" />
             <DestinationEditor stops={stops} onChange={setStops} onEditPin={setPinStopId} />
@@ -1393,68 +1480,18 @@ function CreateTripModal({
               </Text>
             ) : null}
 
-            <View style={{ gap: spacing.sm }}>
-              <Text style={styles.fieldLabel}>Trip currency</Text>
+            <Disclosure id="trip-options" title="Currency and summary" summary={currency}>
               <View style={styles.segmentRow}>
                 {tripCurrency.options.map(unit => (
                   <SegmentButton key={unit} id={"trip-currency-" + unit} label={unit}
                     active={currency === unit} onPress={() => setCurrency(unit)} />
                 ))}
               </View>
-            </View>
-            <InputField label="Summary (optional)" value={summary} onChangeText={setSummary} placeholder="Old city walks and lake sunsets." />
-
-            <View style={styles.privacyNote}>
-              <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
-              <Text style={styles.privacyNoteText}>
-                {API_CONFIG.enabled ? "Share your itinerary from Group after syncing. Photos stay on this device." : "Trips start private. Publish from the trip overview."}
-              </Text>
-            </View>
-
+              <InputField label="Summary" value={summary} onChangeText={setSummary} placeholder="Old city walks and lake sunsets" />
+            </Disclosure>
+            <Text style={styles.privacyNoteText}>New trips are private.</Text>
             </ScrollView>
-            <View style={styles.modalActionsRow}>
-              <Pressable
-                accessibilityRole="button" style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}
-                onPress={() => {
-                  reset();
-                  onClose();
-                }}
-              >
-                <Text style={styles.ghostBtnText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                testID="trip-save"
-                accessibilityRole="button" style={({ pressed }) => [styles.saveBtn, pressed && styles.pressed]}
-                onPress={() => {
-                  if (!name.trim() || name.trim().length > 200) {
-                    return Alert.alert("Enter a trip name", "Use up to 200 characters.");
-                  }
-                  const route = routeFields(stops);
-                  if (typeof route === "string") return Alert.alert("Check the route", route);
-                  if (summary.length > 4096) {
-                    return Alert.alert("Shorten your summary", "Use up to 4,096 characters.");
-                  }
-                  if (!validDays || !Number.isInteger(Number(travelers)) || Number(travelers) < 1 || Number(travelers) > 1000) {
-                    return Alert.alert("Check the trip details", "Enter 1–365 days or leave duration blank, and 1–1,000 travelers.");
-                  }
-                  onCreate({
-                    name: name.trim(),
-                    ...route,
-                    totalDays: durationNum,
-                    visibility: "private",
-                    travelers: Math.max(1, Number(travelers || "1")),
-                    currency,
-                    summary: summary.trim() || undefined,
-                    coverImage: undefined,
-                    startDate,
-                    endDate: startDate ? deriveEndDate(startDate, durationNum) : undefined,
-                  });
-                  reset();
-                }}
-              >
-                <Text style={styles.saveBtnText}>Create trip</Text>
-              </Pressable>
-            </View>
+
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -1469,32 +1506,6 @@ function Avatar({ name, size }: { name: string; size: number }) {
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]}>
       <Text style={[styles.avatarText, { fontSize: size * 0.4 }]}>{initials(name)}</Text>
-    </View>
-  );
-}
-
-function StatChip({
-  label,
-  icon,
-  iconColor,
-}: {
-  label: string;
-  icon?: React.ComponentProps<typeof Ionicons>["name"];
-  iconColor?: string;
-}) {
-  return (
-    <View style={styles.statChip}>
-      {icon ? <Ionicons name={icon} size={13} color={iconColor ?? colors.textSecondary} /> : null}
-      <Text style={styles.statChipText}>{label}</Text>
-    </View>
-  );
-}
-
-function StatCard({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={styles.statCard}>
-      <Text style={styles.statCardValue}>{value}</Text>
-      <Text style={styles.statCardLabel}>{label}</Text>
     </View>
   );
 }
@@ -1528,8 +1539,10 @@ function InputField({
           onBlur={() => setFocused(false)}
           testID={testID}
           accessibilityLabel={label}
+          autoComplete={testID === "auth-email" ? "email" : testID === "auth-phone" ? "tel" :
+            testID === "auth-name" ? "name" : undefined}
           secureTextEntry={secureTextEntry && !revealed}
-          autoCapitalize={secureTextEntry || keyboardType === "email-address" ? "none" : "sentences"}
+          autoCapitalize={secureTextEntry || keyboardType === "email-address" ? "none" : testID === "auth-name" ? "words" : "sentences"}
           autoCorrect={secureTextEntry || keyboardType === "email-address" ? false : undefined}
           value={value}
           onChangeText={onChangeText}
@@ -1602,7 +1615,7 @@ function NotificationsScreen({
       >
         <View style={styles.screenHeaderRow}>
           <Text accessibilityRole="header" style={styles.screenTitle}>Alerts</Text>
-          <Pressable testID="open-profile" accessibilityLabel="Open profile" onPress={onOpenProfile} hitSlop={8}>
+          <Pressable testID="open-profile" accessibilityRole="button" accessibilityLabel="Open profile" onPress={onOpenProfile} hitSlop={8}>
             <Avatar name={currentUser} size={40} />
             {pendingSync ? <View style={styles.headerSyncDot} /> : null}
           </Pressable>
@@ -1611,7 +1624,7 @@ function NotificationsScreen({
         {sharing ? (
           <View style={styles.segmentRow}>
             <SegmentButton tab id="alerts-activity" label="Trip activity" active={!sharedActive} onPress={() => selectShared(false)} />
-            <SegmentButton tab id="alerts-shared" label={`Shared trips & invites${pendingInvites ? " (" + pendingInvites + ")" : ""}`}
+            <SegmentButton tab id="alerts-shared" label={`Trips & invites${pendingInvites ? " (" + pendingInvites + ")" : ""}`}
               active={sharedActive} onPress={() => selectShared(true)} />
           </View>
         ) : <Text accessibilityRole="header" style={styles.sectionHeading}>Trip activity</Text>}
@@ -1766,7 +1779,6 @@ const styles = StyleSheet.create({
   cardLike: { position: "absolute", right: 10, top: 10, minHeight: 48, minWidth: 48, borderRadius: radius.pill,
     paddingHorizontal: spacing.md, gap: 5, alignItems: "center", justifyContent: "center", flexDirection: "row",
     backgroundColor: "rgba(8,22,33,0.85)" },
-  progressLabel: { fontSize: typography.caption, fontWeight: "600", color: colors.mint },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -1802,16 +1814,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     ...shadow.card,
   },
-  tripCover: { minHeight: 188, paddingTop: spacing.md, justifyContent: "space-between", gap: 44, backgroundColor: colors.surfaceMuted },
+  tripCover: { minHeight: 180, paddingTop: spacing.md, justifyContent: "space-between", gap: 44, backgroundColor: colors.surfaceMuted },
   tripCoverBottom: { padding: spacing.lg, backgroundColor: "rgba(8,22,33,0.77)" },
-  tripName: { color: colors.onImage, fontSize: typography.h1, fontWeight: "900" },
+  tripName: { color: colors.onImage, fontSize: 22, fontWeight: "700" },
   tripDestination: { color: colors.onImageMuted, fontSize: typography.body, marginTop: 2, fontWeight: "600" },
-  tripBody: { padding: spacing.lg, gap: spacing.md },
-  tripSummary: { color: colors.textSecondary, lineHeight: 21, fontSize: typography.body },
-  statRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  tripFooterRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  tripBody: { padding: spacing.md },
+  tripFooterRow: { gap: spacing.sm, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   byText: { flex: 1, color: colors.textSecondary, fontSize: typography.caption, fontWeight: "600" },
-  openText: { color: colors.mint, fontWeight: "800", fontSize: typography.caption },
 
   pill: {
     marginLeft: spacing.sm,
@@ -1824,20 +1833,10 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   pillText: { color: colors.onImage, fontSize: typography.micro, fontWeight: "700", letterSpacing: 0.3 },
-  heroBottomRow: { flexWrap: "wrap", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  coverEditPill: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(8,22,33,0.82)",
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
+  settingAction: {
+    minHeight: 48, flexDirection: "row", gap: spacing.md, alignItems: "center",
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingVertical: spacing.sm,
   },
-  coverEditText: { color: colors.onImage, fontSize: typography.micro, fontWeight: "700" },
   uploadRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1861,18 +1860,6 @@ const styles = StyleSheet.create({
   coverGridImgActive: { borderColor: colors.primary },
   heartBtnActive: { backgroundColor: "#501E32", borderColor: colors.like },
 
-  statChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  statChipText: { color: colors.textSecondary, fontSize: typography.caption, fontWeight: "700" },
 
   emptyWrap: { paddingVertical: spacing.xxl, alignItems: "center", gap: spacing.xs },
   emptyTitle: { color: colors.textPrimary, fontSize: typography.h3, fontWeight: "800" },
@@ -1884,9 +1871,9 @@ const styles = StyleSheet.create({
   /* Details */
   detailsRoot: { flex: 1, backgroundColor: colors.background },
   detailsScroll: {},
-  hero: { minHeight: 312, backgroundColor: colors.surface, justifyContent: "space-between" },
+  hero: { minHeight: 245, backgroundColor: colors.surface, justifyContent: "space-between" },
   heroImg: { resizeMode: "cover" },
-  heroSafe: { flexGrow: 1, gap: 48, justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  heroSafe: { flexGrow: 1, gap: spacing.xl, justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingBottom: spacing.xl + spacing.lg },
   heroTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: spacing.sm },
   circleBtn: {
     width: 48, height: 48, borderRadius: 24,
@@ -1912,13 +1899,13 @@ const styles = StyleSheet.create({
   followPillText: { color: colors.onImage, fontWeight: "800", fontSize: typography.caption },
   heroBottom: { gap: spacing.xs },
   heroTitle: { color: colors.onImage, fontSize: typography.display, fontWeight: "900" },
-  heroDestination: { color: colors.onImageMuted, fontSize: typography.body, fontWeight: "600" },
+  coverStats: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xl, alignItems: "center", marginTop: spacing.sm },
+  coverStat: { flexDirection: "row", alignItems: "center", gap: 6 },
+  coverCount: { color: colors.onImage, fontSize: typography.body, fontWeight: "700", fontVariant: ["tabular-nums"] },
 
   itinHeader: { backgroundColor: colors.background },
   itinHeaderSafe: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
-  itinTitleWrap: { gap: 2, marginTop: spacing.xs },
-  itinTitle: { color: colors.textPrimary, fontSize: typography.h2, fontWeight: "900" },
-  itinDestination: { color: colors.textSecondary, fontSize: typography.caption, fontWeight: "600" },
+  itinTitle: { flex: 1, marginHorizontal: spacing.sm, color: colors.textPrimary, fontSize: typography.h3, fontWeight: "700" },
   circleBtnSolid: {
     width: 48, height: 48, borderRadius: 24,
     backgroundColor: colors.surface,
@@ -1943,18 +1930,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 0,
     paddingTop: spacing.md,
   },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    gap: 2,
-  },
-  statCardValue: { color: colors.textPrimary, fontSize: typography.h2, fontWeight: "900" },
-  statCardLabel: { color: colors.textTertiary, fontSize: typography.caption, fontWeight: "600" },
 
   sectionHeading: { color: colors.textPrimary, fontSize: typography.h3, fontWeight: "800", marginTop: spacing.sm },
 
@@ -2085,7 +2060,6 @@ const styles = StyleSheet.create({
   authBadgeText: { color: colors.accent, fontSize: typography.micro, fontWeight: "700" },
   profileCity: { color: colors.textSecondary, fontSize: typography.caption, fontWeight: "600" },
   profileBio: { color: colors.textSecondary, lineHeight: 21, fontSize: typography.body },
-  profileStatsRow: { flexDirection: "row", gap: spacing.sm },
   editBtn: {
     minHeight: 48, justifyContent: "center",
     borderRadius: radius.md,
@@ -2195,21 +2169,10 @@ const styles = StyleSheet.create({
   modalTitle: { color: colors.textPrimary, fontSize: typography.h2, fontWeight: "900" },
   modalSub: { color: colors.textSecondary, fontSize: typography.caption, marginTop: -spacing.xs },
   hintText: { color: colors.textTertiary, fontSize: typography.micro },
-  privacyNote: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
   privacyNoteText: { flex: 1, color: colors.textSecondary, fontSize: typography.caption, lineHeight: 18 },
   datePreview: { color: colors.textTertiary, fontSize: typography.caption, marginTop: -spacing.xs },
   twoCol: { flexDirection: "row", gap: spacing.sm },
   col: { flex: 1 },
-  modalActionsRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   ghostBtn: {
     minHeight: 50, justifyContent: "center",
     flex: 1,
@@ -2221,14 +2184,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   ghostBtnText: { color: colors.textSecondary, fontWeight: "800" },
-  saveBtn: {
-    minHeight: 50, justifyContent: "center",
-    flex: 2,
-    borderRadius: radius.md,
-    alignItems: "center",
-    paddingVertical: spacing.md,
-    backgroundColor: colors.primary,
-    ...shadow.floating,
-  },
-  saveBtnText: { color: "#fff", fontWeight: "800", fontSize: typography.body },
 });

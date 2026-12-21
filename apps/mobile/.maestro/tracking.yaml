@@ -65,54 +65,33 @@ appId: ${APP_ID}
     id: activity-actions-1-1
 - tapOn:
     id: visit-day-1-item-1
-- scrollUntilVisible:
-    element:
-      id: tracking-destinations
-    direction: UP
-- tapOn:
-    id: tracking-destinations
-- scrollUntilVisible:
-    element:
-      id: tracking-stop-1
-- assertVisible: ".*Geneva, Pending, 1 of 1 activities visited.*"
-- tapOn:
-    id: tracking-stop-1
-- assertVisible: ".*Geneva, Visited, 1 of 1 activities visited.*"
-- scrollUntilVisible:
-    element:
-      id: tracking-destinations
-    direction: UP
-- tapOn:
-    id: tracking-destinations
-- scrollUntilVisible:
-    element:
-      id: tracking-filter-planned
-    direction: UP
-- tapOn:
-    id: tracking-filter-planned
+- assertVisible: ".*Museum.*Visited.*"
 - assertNotVisible:
-    id: day-1-item-1
-- scrollUntilVisible:
-    element:
-      id: tracking-filter-completed
-    direction: UP
+    id: tracking-destinations
+- assertNotVisible:
+    id: tracking-filter-planned
 - tapOn:
-    id: tracking-filter-completed
+    id: workspace-map
+- assertVisible:
+    id: scope-all
+    selected: true
+- tapOn:
+    id: scope-destinations
 - scrollUntilVisible:
     element:
-      id: activity-actions-1-1
-    direction: DOWN
+      id: unpin-track-1
+- tapOn:
+    id: unpin-track-1
+- assertVisible: "Visited · No pin"
+- tapOn:
+    id: workspace-itinerary
 - tapOn:
     id: activity-actions-1-1
 - tapOn:
     id: pending-day-1-item-1
-- scrollUntilVisible:
-    element:
-      id: tracking-filter-planned
-    direction: UP
+- assertVisible: ".*Museum.*Pending.*"
 - tapOn:
-    id: tracking-filter-planned
-- scrollUntilVisible:
-    element:
-      id: activity-actions-1-1
-- assertVisible: "Museum"
+    id: workspace-map
+- assertVisible:
+    id: scope-all
+    selected: true

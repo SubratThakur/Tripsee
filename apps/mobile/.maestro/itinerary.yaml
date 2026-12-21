@@ -46,6 +46,22 @@ appId: ${APP_ID}
 - tapOn:
     id: trip-save
 - tapOn: ".*Swiss lakes.*"
+- assertVisible:
+    id: trip-cover-stats
+    text: "2 destinations, 1 day, 1 traveler"
+- assertVisible:
+    id: overview-route
+    text: ".*Geneva.*Lausanne.*"
+- tapOn:
+    id: trip-settings
+- tapOn:
+    id: manage-trip
+- assertVisible:
+    id: manage-save
+- tapOn:
+    id: manage-cancel
+- tapOn:
+    id: close-trip-settings
 - tapOn:
     id: workspace-itinerary
 - scrollUntilVisible:
@@ -54,14 +70,28 @@ appId: ${APP_ID}
 - tapOn:
     id: extend-trip
 - scrollUntilVisible:
+    direction: UP
     element:
       id: day-1-add
 - tapOn:
     id: day-1-add
 - tapOn:
     id: activity-title
+- inputText: "Cancel me"
+- tapOn:
+    id: cancel-activity
+- assertNotVisible: ".*Cancel me.*"
+- tapOn:
+    id: day-1-add
+- tapOn:
+    id: activity-title
 - inputText: "Museum"
 - hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: activity-booking
+- tapOn:
+    id: activity-booking
 - scrollUntilVisible:
     element:
       text: "Confirmed"
@@ -73,8 +103,8 @@ appId: ${APP_ID}
     id: save-activity
 - scrollUntilVisible:
     element:
-      text: "Museum"
-- assertVisible: "Confirmed"
+      text: ".*Museum.*"
+- assertVisible: ".*Confirmed.*"
 - scrollUntilVisible:
     element:
       id: activity-actions-1-1
@@ -86,7 +116,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element:
       id: day-2-item-1
-- assertVisible: "Museum"
+- assertVisible: ".*Museum.*"
 - scrollUntilVisible:
     element:
       id: activity-actions-2-1
@@ -104,4 +134,4 @@ appId: ${APP_ID}
       id: save-activity
 - tapOn:
     id: save-activity
-- assertVisible: "Art gallery"
+- assertVisible: ".*Art gallery.*"

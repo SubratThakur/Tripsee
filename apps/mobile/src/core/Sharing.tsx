@@ -1,4 +1,5 @@
-import { PanelButton } from "./PanelControls";
+import { MemberActions, roleLabels as labels } from "./MemberActions";
+import { Disclosure, PanelButton } from "./PanelControls";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { inviteInput, type Access, type Inbox, type MemberRole } from "@tripsee/shared";
@@ -7,7 +8,6 @@ import { getAuthToken } from "../api/config";
 import { parseInviteToken, sharingApi } from "../api/sharing";
 import { colors, radius, spacing, typography } from "../theme/tokens";
 
-const labels = { owner: "Owner", admin: "Admin", traveler: "Traveler", follower: "Follower" };
 const roles: MemberRole[] = ["follower", "traveler", "admin"];
 
 function expiry(date: string) {
@@ -77,7 +77,7 @@ function useSharing<T>(load: () => Promise<T>) {
       {busy && <ActivityIndicator accessibilityLabel="Updating access" color={colors.mint} />}
       {notice && <Text accessibilityLiveRegion="polite" style={styles.success}>{notice}</Text>}
       {error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.warning}>{error}</Text>}
-      <PanelButton text="Refresh" id="share-refresh" disabled={busy} onPress={() => void run()} />
+      {error && <PanelButton text="Try again" id="share-retry" disabled={busy} onPress={() => void run()} />}
     </View>
   );
   return { data, busy, run, active, status };
@@ -115,7 +115,6 @@ export function SharingHub({ onPending, onOpen, token, onConsumed }: {
 
   return (
     <View testID="sharing-hub" style={styles.stack}>
-        <Text accessibilityRole="header" style={styles.title}>Shared trips and invitations</Text>
         <PanelButton text={joining ? "Hide link entry" : "Join with a link"} onPress={() => setJoining(!joining)} />
         {joining && <View style={styles.card}>
           <Text style={styles.body}>Only accept links from someone you trust. Members will see your profile name and shared poll results. Admins and travelers can see shared expenses.</Text>
@@ -149,6 +148,7 @@ export function SharingHub({ onPending, onOpen, token, onConsumed }: {
               onPress={() => onOpen(trip.shareId)} />
           ))}
         </>}
+        {data && <PanelButton text="Refresh" id="share-refresh" disabled={busy} onPress={() => void run()} />}
     </View>
   );
 }
@@ -164,6 +164,7 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
   const { data, busy, run, status, active } = useSharing<Access>(load);
   const [email, setEmail] = useState("");
   const [chosenRole, setChosenRole] = useState<MemberRole>("follower");
+  const [byLink, setByLink] = useState(false);
   const [left, setLeft] = useState(false);
   if (left) return <Text style={styles.body}>You left this trip.</Text>;
   if (!data) return status;
@@ -212,9 +213,8 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
       <Text accessibilityRole="header" style={styles.heading}>Trip access · {labels[data.role]}</Text>
       {status}
       {manager && (
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.heading}>Invite someone</Text>
-          <Text style={styles.body}>Everyone sees dates, destinations, itinerary notes, member names and shared polls. Private expenses, private polls, media and activity details stay private.</Text>
+        <Disclosure title="Invite someone" id="invite-options">
+          <Text style={styles.body}>Members see dates, destinations, itinerary notes, names and shared polls.</Text>
           <Text style={styles.heading}>Choose access</Text>
           <View style={styles.row}>
             {available.map(option => (
@@ -224,21 +224,25 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
           </View>
           <Text accessibilityLiveRegion="polite" style={styles.body}>
             {role === "follower" ? "Followers can read the plan and poll results. They can’t edit, vote or see expenses."
-              : "Travelers and admins can edit the plan, create polls, vote and add shared expenses. Deleting an activity also removes its private details."}
-            {role === "admin" && " Admins can also manage travelers and followers."}
+              : "Can edit unlocked plans, vote, create polls and manage their shared expenses. Deleting activities removes their private details."}
+            {role === "admin" && " Admins can also lock the plan and manage travelers and followers."}
           </Text>
-          <Text style={styles.heading}>Invite by account</Text>
-          <Text style={styles.warning}>Account emails are unverified. Confirm the account with someone you trust before inviting them.</Text>
-          <TextInput testID="share-email" accessibilityLabel="Existing account email" style={styles.input} placeholder="TripSee account email"
-            keyboardType="email-address" autoCorrect={false} autoCapitalize="none" maxLength={254} editable={!busy}
-            value={email} onChangeText={setEmail} placeholderTextColor={colors.textSecondary} />
-          <Text style={styles.body}>Invitations appear in TripSee for seven days. No email is sent.</Text>
-          {!!recipient && !validEmail && <Text style={styles.warning}>Enter a valid email address.</Text>}
-          <PanelButton primary id="share-invite" text="Send inbox invitation" disabled={busy || !validEmail} onPress={invite} />
-          <Text style={styles.heading}>Single-use link</Text>
-          <Text style={styles.body}>Anyone with the link can join as {labels[role]} for the next seven days. Share privately. Access continues after the link expires.</Text>
-          <PanelButton id="share-link" text="Share link" disabled={busy} onPress={share} />
-        </View>
+          <View style={styles.row}>
+            <PanelButton text="Account email" selected={!byLink} onPress={() => setByLink(false)} disabled={busy} />
+            <PanelButton text="Single-use link" id="invite-by-link" selected={byLink} onPress={() => setByLink(true)} disabled={busy} />
+          </View>
+          {byLink ? <>
+            <Text style={styles.body}>Anyone with the link can join as {labels[role]} within seven days. Share privately.</Text>
+            <PanelButton primary id="share-link" text="Share link" disabled={busy} onPress={share} />
+          </> : <>
+            <TextInput testID="share-email" accessibilityLabel="Existing account email" style={styles.input} placeholder="TripSee account email"
+              keyboardType="email-address" autoCorrect={false} autoCapitalize="none" maxLength={254} editable={!busy}
+              value={email} onChangeText={setEmail} placeholderTextColor={colors.textSecondary} />
+            <Text style={styles.body}>Check the address. The invitation appears in TripSee for seven days.</Text>
+            {!!recipient && !validEmail && <Text style={styles.warning}>Enter a valid email address.</Text>}
+            <PanelButton primary id="share-invite" text="Send invitation" disabled={busy || !validEmail} onPress={invite} />
+          </>}
+        </Disclosure>
       )}
       {manager && data.invitations.length > 0 && (
         <Text accessibilityRole="header" style={styles.heading}>Pending invitations</Text>
@@ -257,26 +261,19 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
       <Text accessibilityRole="header" style={styles.heading}>Members</Text>
       {data.members.map((member, index) => {
         const self = member.userId === currentUserId;
-        const editable = manager && !self && member.role !== "owner" && available.includes(member.role);
         return (
-          <View key={member.userId} style={styles.card}>
-            <Text style={styles.heading}>{member.name}{self ? " (you)" : ""} · {labels[member.role]}</Text>
-            {editable && (
-              <View style={styles.row}>
-                {available.map(next => (
-                  <PanelButton key={next} id={`member-${index + 1}-${next}`} text={labels[next]} label={`Make ${member.name} a ${labels[next]}`}
-                    selected={next === member.role} disabled={busy || next === member.role}
-                    onPress={() => confirm("Change access?", `${member.name} will become a ${labels[next]}.`, "Change role",
-                      () => void run(() => sharingApi.changeRole(shareId, member.userId, next)))} />
-                ))}
-                <PanelButton text="Remove" danger label={`Remove ${member.name}`} id={`member-remove-${index + 1}`} disabled={busy}
-                  onPress={() => confirm("Remove member?", `${member.name} will lose access to this trip.`, "Remove",
-                    () => void run(() => sharingApi.remove(shareId, member.userId)))} />
-              </View>
+          <View key={member.userId} style={[styles.card, styles.row]}>
+            <Text style={[styles.heading, { flex: 1 }]}>{member.name}{self ? " (you)" : ""} · {labels[member.role]}</Text>
+            {manager && !self && member.role !== "owner" && available.includes(member.role) && (
+              <MemberActions id={`manage-member-${index + 1}`} name={member.name} role={member.role}
+                shared available={available} disabled={busy}
+                change={next => void run(() => sharingApi.changeRole(shareId, member.userId, next))}
+                remove={() => void run(() => sharingApi.remove(shareId, member.userId))} />
             )}
           </View>
         );
       })}
+      <PanelButton text="Refresh members" disabled={busy} onPress={() => void run()} />
       {data.role !== "owner" && <PanelButton id="share-leave" text="Leave trip" danger disabled={busy} onPress={leave} />}
     </View>
   );

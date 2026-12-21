@@ -4,10 +4,10 @@ import { statusLabel } from "../state/itinerary";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import MapView, { Marker, Polyline, type Region } from "react-native-maps";
-import { coordinates, estimateRoute, itineraryLength, type Coordinates, type RouteResult } from "@tripsee/shared";
+import { coordinates, destinationsFor, estimateRoute, itineraryLength, type Coordinates, type RouteResult } from "@tripsee/shared";
 import { API_CONFIG } from "../api/config";
 import { requestRoute } from "../api/places";
-import { routeStops, tripPlaceSuggestions, formatDistance, type Stop, type Scope } from "../state/route";
+import { groupPins, mapStops, pinDayLabel, pinKey, tripPlaceSuggestions, formatDistance, type Stop, type Scope } from "../state/route";
 import type { Trip, TripActivity } from "../state/types";
 import { colors, spacing, radius } from "../theme/tokens";
 import { LocationPickerModal, type PickedLocation } from "./LocationPicker";
@@ -29,9 +29,11 @@ function nativePoint(point: Coordinates) {
 type CanvasProps = {
   stops: Stop[];
   height: number;
-  route?: RouteResult;
+  route: RouteResult;
+  refit: number;
   target?: Stop;
   draft?: PickedLocation;
+  draftDay: number;
   drop?: (location: PickedLocation) => void;
 };
 
@@ -58,19 +60,33 @@ function mapRegion(points: Coordinates[], aspect: number): Region {
   return { latitude, longitude, latitudeDelta, longitudeDelta };
 }
 
-function Canvas({ stops, height, route, target, draft, drop }: CanvasProps) {
+function Canvas({ stops, height, route, target, draft, draftDay, drop, refit }: CanvasProps) {
   const motion = useMotion();
   const ref = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
   const [width, setWidth] = useState(0);
-  const line = route?.geometry ?? stops;
-  const region = mapRegion(draft ? [draft] : target ? [target] : line,
-    width && height ? width / height : 2);
+  const markers = useMemo(() => groupPins(stops), [stops]);
+  const line = useMemo(() => route.geometry.map(nativePoint), [route.geometry]);
+  const points = useMemo(() => {
+    if (draft) return [draft];
+    if (target) return [target];
+    return route.source === "osrm" ? [...stops, ...route.geometry] : stops;
+  }, [draft, target, stops, route]);
+  const region = useMemo(() => mapRegion(points, width && height ? width / height : 2), [points, width, height]);
   const { latitude, longitude, latitudeDelta, longitudeDelta } = region;
   useEffect(() => {
     if (!ready || !width) return;
-    ref.current?.animateToRegion({ latitude, longitude, latitudeDelta, longitudeDelta }, motion ? 460 : 0);
-  }, [ready, width, latitude, longitude, latitudeDelta, longitudeDelta, motion]);
+    const multiple = points.some(p => p.lat !== points[0].lat || p.lng !== points[0].lng);
+    // Native edge padding leaves room for marker heads, the search button and map attribution.
+    // Keep the wrapped region for routes across the international date line.
+    if (multiple && !points.some(p => Math.abs(p.lng - longitude) > 180)) {
+      ref.current?.fitToCoordinates(points.map(nativePoint), {
+        edgePadding: { top: 76, right: 80, bottom: 42, left: 62 }, animated: motion,
+      });
+    } else {
+      ref.current?.animateToRegion({ latitude, longitude, latitudeDelta, longitudeDelta }, motion ? 460 : 0);
+    }
+  }, [ready, width, latitude, longitude, latitudeDelta, longitudeDelta, motion, points, refit]);
 
   return <View style={{ height }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     <MapErrorBoundary>
@@ -81,12 +97,30 @@ function Canvas({ stops, height, route, target, draft, drop }: CanvasProps) {
           const { latitude: lat, longitude: lng } = event.nativeEvent.coordinate;
           if (coordinates.safeParse({ lat, lng }).success) drop({ lat, lng, label: pinText(lat, lng) });
         } : undefined}>
-        {line.length > 1 && <Polyline coordinates={line.map(nativePoint)} strokeWidth={4}
-          lineDashPattern={route?.source === "osrm" ? undefined : [8, 6]} strokeColor={colors.primaryDeep} />}
-        {draft && <Marker coordinate={nativePoint(draft)} title={draft.label} pinColor={colors.mint} />}
-        {stops.map((stop, i) => <Marker key={stop.id} coordinate={nativePoint(stop)}
-          title={`${i + 1}. ${stop.title} · ${statusLabel[stop.status]}`} description={stop.location}
-          pinColor={stop.status === "completed" ? colors.mint : stop.status === "skipped" ? colors.textTertiary : colors.primary} />)}
+        {line.length > 1 && <>
+          <Polyline coordinates={line} strokeWidth={5} strokeColor={colors.background} />
+          <Polyline coordinates={line} strokeWidth={2.5} strokeColor={colors.gold}
+            lineDashPattern={route.source === "osrm" ? undefined : [8, 5]} />
+        </>}
+        {markers.map(({ first: stop, number, count, label, fullLabel, days }) => {
+          const title = count > 1 ? `${count} pins at this location` : `${number}. ${stop.title} · ${statusLabel[stop.status]}`;
+          return (
+            <Marker key={pinKey(stop)} coordinate={nativePoint(stop)} title={`${fullLabel} · ${title}`}
+              description={count > 1 ? stop.title : stop.location} accessibilityLabel={`${stop.title}, ${fullLabel}, ${title}`}
+              anchor={{ x: 0.5, y: 0.5 }}>
+              <View style={[styles.dayPin, !days.size && styles.unscheduledPin]}>
+                <Text style={styles.pinLabel} maxFontSizeMultiplier={1.2}>{label}</Text>
+              </View>
+            </Marker>
+          );
+        })}
+        {draft && (
+          <Marker coordinate={nativePoint(draft)} title={`Day ${draftDay} · ${draft.label}`} zIndex={10}>
+            <View style={[styles.dayPin, styles.draftPin]}>
+              <Text style={styles.pinLabel} maxFontSizeMultiplier={1.2}>Day {draftDay}</Text>
+            </View>
+          </Marker>
+        )}
       </MapView>
     </MapErrorBoundary>
   </View>;
@@ -107,7 +141,7 @@ type PlannerProps = {
   canEdit: boolean;
   scope: Scope;
   onScope: (value: Scope) => void;
-  onTrack: (stop: Stop) => void;
+  onTrack: (destinationId: string) => void;
   onAdd: (pin: PickedLocation, day: number, destinationId?: string) => void;
   activityMenu?: string;
   onActivityMenu: (id: string) => void;
@@ -118,20 +152,33 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
   const [picker, setPicker] = useState(false);
   const [draft, setDraft] = useState<PickedLocation>();
   const [activityDay, setActivityDay] = useState(1);
+  const [stopMenu, setStopMenu] = useState<string>();
   const [target, setTarget] = useState<string>();
+  const [refit, setRefit] = useState(0);
   const [response, setResponse] = useState<{ key: string; result: RouteResult }>();
   const [busy, setBusy] = useState(false);
   const { height } = useWindowDimensions();
   const mode = trip.routeMode ?? "Road";
   const days = itineraryLength(trip);
-  const { stops, missing } = useMemo(() => routeStops(trip, scope), [trip, scope]);
+  const { pins, stops, missing } = useMemo(() => mapStops(trip, scope), [trip, scope]);
+  const unpinned = scope === "destinations" ? destinationsFor(trip).filter(d => d.lat == null || d.lng == null) : [];
   const input = useMemo(() => ({ points: stops.map(({ lat, lng }) => ({ lat, lng })), mode }), [stops, mode]);
   const key = JSON.stringify(input);
   const estimate = useMemo(() => estimateRoute(input), [input]);
   const plan = response?.key === key ? response.result : estimate;
   const motion = useMotion();
   const list = useRef<ScrollView>(null);
-  useEffect(() => { setTarget(undefined); }, [scope]);
+  useEffect(() => {
+    setTarget(undefined);
+    setStopMenu(undefined);
+  }, [scope]);
+  useEffect(() => {
+    if (!canEdit) {
+      setPicker(false);
+      setDraft(undefined);
+      setStopMenu(undefined);
+    }
+  }, [canEdit]);
   useEffect(() => {
     if (draft) list.current?.scrollTo({ y: 0, animated: motion });
   }, [draft, motion]);
@@ -158,8 +205,9 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
 
   return <View style={{ flex: 1 }}>
     <View>
-      <Canvas stops={stops} draft={draft} route={plan} height={Math.min(320, height * 0.33)}
-        target={stops.find(stop => stop.id === target)} drop={canEdit ? stagePlace : undefined} />
+      {/* MapKit can drop custom annotations outside the previous day's viewport when switching scopes. */}
+      <Canvas key={scope} stops={pins} refit={refit} draft={draft} draftDay={Math.min(activityDay, days)} route={plan} height={Math.min(320, height * 0.33)}
+        target={pins.find(stop => pinKey(stop) === target)} drop={canEdit ? stagePlace : undefined} />
       {canEdit && <Pressable testID="route-search" accessibilityRole="button" accessibilityLabel="Find a place"
         accessibilityHint="Search by name or coordinates"
         style={({ pressed }) => [styles.searchOverlay, pressed && styles.searchPressed]} onPress={() => setPicker(true)}>
@@ -167,7 +215,7 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
       </Pressable>}
     </View>
     <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: bottomPadding }]}>
-      {canEdit && !draft && <Text style={styles.hint}>Hold the map to drop a pin.</Text>}
+      {canEdit && !draft && !pins.length && <Text style={styles.hint}>Find a place or hold the map to drop a pin.</Text>}
       {canEdit && draft && <View style={styles.card} testID="route-place-result">
         <Text accessibilityRole="header" style={styles.title}>{draft.short ?? draft.label}</Text>
         {draft.short && draft.short !== draft.label && <Text style={styles.hint}>{draft.label}</Text>}
@@ -186,46 +234,70 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
           <Button label="Cancel" onPress={() => setDraft(undefined)} />
         </View>
       </View>}
+      {!draft && <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {(["destinations", "activities", ...Array.from({ length: days }, (_, i) => i + 1)] as Scope[]).map(value =>
-          <Button key={value} id={"scope-" + value} selected={scope === value} onPress={() => onScope(value)}
-            label={value === "destinations" ? "Destinations" : value === "activities" ? "All activities" : "Day " + value} />)}
+        {(["all", "destinations", "activities", ...Array.from({ length: days }, (_, i) => i + 1)] as Scope[]).map(value =>
+          <Button key={value} id={"scope-" + value} selected={scope === value} onPress={() => {
+            setTarget(undefined);
+            setRefit(n => n + 1);
+            onScope(value);
+          }}
+            label={value === "all" ? "All pins" : value === "destinations" ? "Destinations" : value === "activities" ? "Activities" : "Day " + value} />)}
       </ScrollView>
-      {missing > 0 && <Text style={styles.hint}>{missing} without pins excluded. {scope === "destinations" ? "Pin them in Manage trip." : "Edit them in Plan to add pins."}</Text>}
-      {stops.length < 2 ? <Text style={styles.hint}>Pin at least two stops to see distance and travel time.</Text> : <>
-        <Text style={styles.title}>{formatDistance(plan.meters)} · {stops.length} stops</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.hint}>
-          {plan.source === "osrm" ? "Routed path · © OpenStreetMap contributors" :
-            (plan.source === "fallback" ? "Routing unavailable. " : response?.key === key ? "No path provider configured. " : "") +
-            "Straight-line distance between pins."}
-        </Text>
+      {missing > 0 && <Text style={styles.hint}>{missing} {missing === 1 ? "place has" : "places have"} no pin. {canEdit && (scope === "destinations" ? "Add pins in trip settings." : "Edit an activity to add a pin.")}</Text>}
+      {stops.length < 2 ? null : <>
+        <View style={styles.distanceCard}>
+          <Text style={styles.title}>{formatDistance(plan.meters)} · {stops.length} {stops[0].day == null ? "destinations" : "activities"}</Text>
+          <Text testID="route-distance" accessibilityLiveRegion="polite" style={styles.distanceText}>
+            {plan.source === "osrm" ? "Routed path · © OpenStreetMap contributors" :
+              (plan.source === "fallback" ? "Routing unavailable. " : response?.key === key ? "No path provider configured. " : "") +
+              "Straight-line distance between pins"}
+          </Text>
+        </View>
         {canRequest && <Button label={busy ? "Planning…" : "Show route"}
           disabled={busy} id="route-plan" onPress={getPath} />}
         {stops.length > 30 && <Text style={styles.hint}>Choose a day with up to 30 stops for a routed path.</Text>}
       </>}
       {target && <Button label="Show full route" onPress={() => setTarget(undefined)} />}
-      {stops.map((stop, index) => {
-        const item = scope === "destinations" ? undefined : trip.activities.find(activity => activity.id === stop.id);
-        return <View key={stop.id} style={styles.card}>
+      {pins.map((stop, index) => {
+        const destination = stop.day == null;
+        const item = destination ? undefined : trip.activities.find(activity => activity.id === stop.id);
+        const key = pinKey(stop);
+        const dayLabel = destination
+          ? pinDayLabel(new Set(stop.destinationDays)).fullLabel
+          : stop.day ? `Day ${stop.day}` : "Unscheduled";
+        return <View key={key} style={styles.card}>
           <View style={[styles.row, { alignItems: "flex-start" }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Focus on ${stop.title}, ${statusLabel[stop.status]}`}
-              style={{ minHeight: 48, flex: 1 }} onPress={() => setTarget(stop.id)}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Focus on ${stop.title}, ${dayLabel}, ${statusLabel[stop.status]}`}
+              style={{ minHeight: 48, flex: 1 }} onPress={() => setTarget(key)}>
               <Text style={styles.title}>{index + 1}. {stop.title}</Text>
-              <Text style={styles.hint}>{stop.day ? `Day ${stop.day} · ` : ""}{statusLabel[stop.status]}</Text>
+              <Text style={styles.hint}>{destination ? "Destination · " : ""}{dayLabel} · {statusLabel[stop.status]}</Text>
               {stop.location && <Text style={styles.hint}>{stop.location}</Text>}
-              {index > 0 && <Text style={styles.hint}>From previous pin · {formatDistance(plan.legs[index - 1].meters)}</Text>}
+              {index > 0 && index < stops.length && <Text style={styles.hint}>From previous pin · {formatDistance(plan.legs[index - 1].meters)}</Text>}
             </Pressable>
+            {canEdit && destination && <MoreButton id={`route-stop-actions-${index + 1}`} label={`Actions for ${stop.title}`}
+              expanded={stopMenu === stop.id} onPress={() => setStopMenu(stopMenu === stop.id ? undefined : stop.id)} />}
             {canEdit && item && <MoreButton id={`route-activity-actions-${index + 1}`} label={`Actions for ${item.title}`}
               expanded={activityMenu === item.id} onPress={() => onActivityMenu(item.id)} />}
           </View>
-          {canEdit && scope === "destinations" && <>
+          {canEdit && destination && stopMenu === stop.id && <>
             <Button label={stop.status === "completed" ? "Mark pending" : "Mark visited"}
-              id={`route-track-${index + 1}`} onPress={() => onTrack(stop)} />
+              id={`route-track-${index + 1}`} onPress={() => { setStopMenu(undefined); onTrack(stop.id); }} />
             <Button label="Add activity here" onPress={() => onAdd({ ...stop, short: stop.title, label: stop.location || stop.title }, day, stop.id)} />
           </>}
           {canEdit && item && renderActivityActions(item)}
         </View>;
       })}
+      {unpinned.map((stop, index) => {
+        const visited = trip.visitedDestinationIds?.includes(stop.id);
+        return <View key={stop.id} style={styles.card}>
+          <Text style={styles.title}>{stop.name}</Text>
+          <Text style={styles.hint}>{visited ? "Visited" : "Pending"} · No pin</Text>
+          {canEdit && <Button id={`unpin-track-${index + 1}`} label={visited ? "Mark pending" : "Mark visited"}
+            onPress={() => onTrack(stop.id)} />}
+        </View>;
+      })}
+      </>}
     </ScrollView>
     <LocationPickerModal visible={canEdit && picker} nearby={picker ? tripPlaceSuggestions(trip) : undefined}
       selectResultOnTap onClose={() => setPicker(false)} onSelect={pin => {
@@ -248,6 +320,13 @@ const styles = StyleSheet.create({
   searchPressed: { backgroundColor: colors.surfaceElevated },
   card: { backgroundColor: colors.surface, padding: spacing.md, borderRadius: radius.md, gap: spacing.sm },
   title: { color: colors.textPrimary, fontSize: 16, fontWeight: "700" },
+  dayPin: { backgroundColor: colors.mint, minHeight: 30, borderRadius: 15, paddingHorizontal: spacing.sm,
+    borderWidth: 2, borderColor: colors.background, alignItems: "center", justifyContent: "center" },
+  unscheduledPin: { backgroundColor: colors.textSecondary },
+  draftPin: { backgroundColor: colors.gold },
+  pinLabel: { color: colors.background, fontSize: 13, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  distanceCard: { gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md },
+  distanceText: { color: colors.textPrimary, fontSize: 15, lineHeight: 21 },
   hint: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   button: { backgroundColor: colors.surfaceMuted, minHeight: 48, borderRadius: radius.sm, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
   buttonText: { color: colors.textPrimary, fontWeight: "700" },

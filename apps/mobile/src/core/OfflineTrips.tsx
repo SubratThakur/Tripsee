@@ -13,7 +13,7 @@ import { currentDay, formatShortDate } from "./dateUtils";
 import { pinText } from "./pin";
 import { Brand } from "./Welcome";
 import { LaunchScreen } from "./LaunchScreen";
-import { PanelButton } from "./PanelControls";
+import { Disclosure, PanelButton } from "./PanelControls";
 import { ExpensePanel } from "./ExpensePanel";
 import { PollPanel } from "./PollPanel";
 import { ItineraryView } from "./TripWorkspace";
@@ -108,15 +108,20 @@ function OfflineDetail({ item }: { item: OfflineTrip }) {
           <Text style={s.body}>{formatShortDate(trip.startDate)} – {formatShortDate(trip.endDate)} · {roles[role]}</Text>
           {!!trip.summary && <Text style={s.body}>{trip.summary}</Text>}
           {destinationsFor(trip).map((d, i) => <View key={d.id} style={s.card}>
-            <Text style={s.heading}>{i + 1}. {d.name}</Text>
+            <Text style={s.heading}>{i + 1}. {d.name} · {trip.visitedDestinationIds?.includes(d.id) ? "Visited" : "Pending"}</Text>
             {!!d.location && <Text selectable style={s.body}>{d.location}</Text>}
             {d.lat != null && d.lng != null && <Text selectable style={s.caption}>{pinText(d.lat, d.lng)}</Text>}
           </View>)}
-          <Text style={s.heading}>Group</Text>
-          {members.map(m => <Text key={m.userId} style={s.body}>{m.name} · {roles[m.role]}</Text>)}
-          {trip.members.map(m => <Text key={m.id} style={s.body}>{m.name} · {roles[m.role]} {m.contact}</Text>)}
-          {trip.comments.map(c => <Text key={c.id} style={s.body}>{c.author} · {c.message}</Text>)}
-          {trip.media.map(m => <Text key={m.id} style={s.body}>Day {m.day} · {m.caption || m.type}</Text>)}
+          <Disclosure title="Group" id="offline-group">
+            {members.map(m => <Text key={m.userId} style={s.body}>{m.name} · {roles[m.role]}</Text>)}
+            {trip.members.filter(m => m.id !== "owner").map(m => <Text key={m.id} style={s.body}>{m.name} · {roles[m.role]} {m.contact}</Text>)}
+          </Disclosure>
+          {!!trip.comments.length && <Disclosure title="Discussion" id="offline-comments">
+            {trip.comments.map(c => <Text key={c.id} style={s.body}>{c.author} · {c.message}</Text>)}
+          </Disclosure>}
+          {!!trip.media.length && <Disclosure title="Media" id="offline-media">
+            {trip.media.map(m => <Text key={m.id} style={s.body}>{m.day ? "Day " + m.day : "Unscheduled"} · {m.caption || m.type}</Text>)}
+          </Disclosure>}
         </>}
         {section === "Polls" && <>
           <PollPanel readOnly shared board={board} busy={false} onChange={rejectChange} />

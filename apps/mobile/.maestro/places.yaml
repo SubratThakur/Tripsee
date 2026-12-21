@@ -84,6 +84,11 @@ appId: ${APP_ID}
 - tapOn: ".*Seine walk.*"
 - tapOn:
     id: workspace-map
+- assertVisible:
+    id: scope-all
+    selected: true
+- assertVisible:
+    id: route-distance
 - scrollUntilVisible:
     element:
       id: route-plan
@@ -118,4 +123,4 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element:
       id: day-2-item-1
-- assertVisible: "Paris"
+- assertVisible: ".*Paris.*"

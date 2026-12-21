@@ -78,6 +78,11 @@ appId: ${APP_ID}
     id: expense-save
 - scrollUntilVisible:
     element:
+      id: expense-details-1
+- tapOn:
+    id: expense-details-1
+- scrollUntilVisible:
+    element:
       id: expense-edit-1
     direction: DOWN
 - tapOn:
@@ -120,8 +125,11 @@ appId: ${APP_ID}
     id: expense-save
 - scrollUntilVisible:
     element:
-      text: ".*Custom split.*"
+      id: expense-details-1
     direction: UP
+- tapOn:
+    id: expense-details-1
+- assertVisible: ".*Custom split.*"
 - scrollUntilVisible:
     element:
       id: expense-delete-1

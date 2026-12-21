@@ -1,4 +1,4 @@
-import { PanelButton as Button } from "./PanelControls";
+import { Disclosure, PanelButton as Button } from "./PanelControls";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -70,10 +70,9 @@ function Compose({ busy, onChange, onClose }: Controls & { onClose: () => void }
     <View style={s.card}>
       <Text style={s.heading} accessibilityRole="header">New poll</Text>
       <Field id="poll-title" label="Question" value={title} onChange={setTitle} busy={busy} limit={200} />
-      <Field id="poll-description" label="Description (optional)" value={description} onChange={setDescription} busy={busy} limit={4096} />
       <View style={s.row}>
         {types.map(option => (
-          <Button key={option} id={`poll-type-${option}`} text={labels[option]} selected={type === option}
+          <Button key={option} id={`poll-type-${option}`} text={option === "single" ? "Single" : option === "multiple" ? "Multiple" : "Yes / No"} label={labels[option]} selected={type === option}
             onPress={() => setType(option)} disabled={busy} />
         ))}
       </View>
@@ -96,9 +95,12 @@ function Compose({ busy, onChange, onClose }: Controls & { onClose: () => void }
           )}
         </>
       )}
-      <DateField label="Deadline (optional)" placeholder="No deadline" value={date} onChange={setDate}
-        minimumDate={new Date(new Date().setHours(0, 0, 0, 0))} />
-      {date && <Field id="poll-time" label="Local time (HH:mm)" value={time} onChange={setTime} busy={busy} limit={5} />}
+      <Disclosure id="poll-options" title="Description and deadline" summary={date}>
+        <Field id="poll-description" label="Description (optional)" value={description} onChange={setDescription} busy={busy} limit={4096} />
+        <DateField label="Deadline (optional)" placeholder="No deadline" value={date} onChange={setDate}
+          minimumDate={new Date(new Date().setHours(0, 0, 0, 0))} />
+        {date && <Field id="poll-time" label="Local time (HH:mm)" value={time} onChange={setTime} busy={busy} limit={5} />}
+      </Disclosure>
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={s.warning}>{error}</Text>}
       <View style={s.row}>
         <Button id="poll-cancel" text="Cancel" disabled={busy} onPress={onClose} />
@@ -221,11 +223,13 @@ function PollCard({ poll, id, busy, onChange, now }: PollProps & { now: number }
       {poll.canManage && (
         closing && !poll.closedAt
           ? <Finalize poll={poll} id={id} busy={busy} onChange={onChange} cancel={() => setClosing(false)} />
-          : <View style={s.row}>
-            {!poll.closedAt && <Button id={id + "-close"} text={expired ? "Finalize poll" : "Close poll"} label={`Close ${poll.title}`}
-              onPress={() => setClosing(true)} disabled={busy} />}
-            <Button id={id + "-delete"} text="Delete" label={`Delete ${poll.title}`} danger onPress={remove} disabled={busy} />
-          </View>
+          : <Disclosure id={id + "-actions"} title="Manage poll">
+            <View style={s.row}>
+              {!poll.closedAt && <Button id={id + "-close"} text={expired ? "Finalize poll" : "Close poll"} label={`Close ${poll.title}`}
+                onPress={() => setClosing(true)} disabled={busy} />}
+              <Button id={id + "-delete"} text="Delete" label={`Delete ${poll.title}`} danger onPress={remove} disabled={busy} />
+            </View>
+          </Disclosure>
       )}
     </View>
   );
@@ -252,9 +256,9 @@ export function PollPanel({ board, busy, shared, onChange, readOnly }: Props) {
   return (
     <View style={s.stack}>
       <View style={s.row}>
-        <Text style={s.heading} accessibilityRole="header">{shared ? "Shared polls" : "Private polls"}</Text>
+        {!composing && <Text style={s.heading} accessibilityRole="header">{shared ? "Shared polls" : "Private polls"}</Text>}
         {busy && <ActivityIndicator accessibilityLabel="Updating polls" color={colors.mint} />}
-        {canCreate && !composing && <Button primary id="poll-add" text="+ Poll" disabled={busy} onPress={() => setComposing(true)} />}
+        {canCreate && !composing && <Button primary id="poll-add" text="New poll" disabled={busy} onPress={() => setComposing(true)} />}
       </View>
       {composing && canCreate && <Compose busy={busy} onChange={onChange} onClose={() => setComposing(false)} />}
       {shared && !readOnly && !board.canCreate && <Text style={s.meta}>Read only · Followers can view results but can’t vote.</Text>}
@@ -263,7 +267,7 @@ export function PollPanel({ board, busy, shared, onChange, readOnly }: Props) {
           ? shared ? " Ask your group to choose a restaurant or activity." : " Add a poll to compare ideas for your trip."
           : " Results will appear here when a poll is added."}</Text>
       )}
-      {board.polls.map((poll, index) => (
+      {!composing && board.polls.map((poll, index) => (
         <PollCard key={poll.id} id={`poll-${index + 1}`} poll={readOnly ? { ...poll, canManage: false, canVote: false } : poll} now={now} onChange={onChange} busy={busy} />
       ))}
     </View>

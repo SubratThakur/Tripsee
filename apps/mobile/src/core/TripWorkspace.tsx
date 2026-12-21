@@ -1,14 +1,14 @@
+import { MemberActions, roleLabels } from "./MemberActions";
 import { MoreButton } from "./ItineraryMoreButton";
-import { PanelButton } from "./PanelControls";
+import { Disclosure, PanelButton, SheetHeader } from "./PanelControls";
 import { useDayDrag, useDayDragHandle } from "./dayDrag";
 import { MotionModal as Modal } from "../theme/Motion";
 import { Polls } from "./Polls";
 import { Expenses } from "./Expenses";
-import { privateLedger } from "../state/privateExpenses";
-import { ProgressSummary, Tracking, type TrackingFilter } from "./Tracking";
-import { routeStops, tripPlaceSuggestions, type Scope } from "../state/route";
+import { ProgressSummary } from "./Tracking";
+import { tripPlaceSuggestions, type Scope } from "../state/route";
 import { activityMinutes, statusLabel, travelEstimate } from "../state/itinerary";
-import { formatMoney, activityProgress, activitySchema, clockTime as clock, destinationsFor, itineraryLength } from "@tripsee/shared";
+import { activityProgress, activitySchema, clockTime as clock, destinationsFor, itineraryLength } from "@tripsee/shared";
 import { API_CONFIG } from "../api/config";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -21,6 +21,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -119,13 +120,11 @@ export function WorkspaceNav({
   section,
   onSelectCat,
   onSelectSection,
-  variant = "sheet",
 }: {
   cat: CatKey;
   section: TabKey;
   onSelectCat: (cat: CatKey) => void;
   onSelectSection: (section: TabKey) => void;
-  variant?: "sheet" | "top";
 }) {
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / fontScale < 580;
@@ -148,7 +147,6 @@ export function WorkspaceNav({
                 styles.catBtn,
                 stacked && styles.catBtnStacked,
                 wrapTabs && styles.catBtnWrapped,
-                variant === "top" && styles.catBtnTop,
                 active && styles.catBtnActive,
                 pressed && styles.pressed,
               ]}
@@ -201,13 +199,7 @@ export function TripSection({
   return (
     <View style={styles.root}>
       {section === "overview" ? (
-        <>
-          <Overview trip={trip} currentUser={currentUser} actions={actions} isAdmin={isAdmin} />
-          {(trip.activities.length > 0 || trip.media.length > 0) && <>
-            <Text style={styles.h} accessibilityRole="header">Trip insights</Text>
-            <Insights trip={trip} />
-          </>}
-        </>
+        <Overview trip={trip} currentUser={currentUser} actions={actions} isAdmin={isAdmin} />
       ) : null}
       {section === "travelers" ? <Travelers trip={trip} currentUser={currentUser} actions={actions} isAdmin={isAdmin} /> : null}
       {section === "polls" ? <Polls trip={trip} currentUser={currentUser} actions={actions} canEdit={canEdit} /> : null}
@@ -234,40 +226,35 @@ function Overview({
 }) {
   const [comment, setComment] = useState("");
   const status = tripStatus(trip);
-  const duration = trip.totalDays ?? itineraryLength(trip);
-  const { ledger } = React.useMemo(() => privateLedger(trip, isAdmin), [trip, isAdmin]);
-  const spent = ledger.summary.totalMinor;
-  const budget = ledger.budgetMinor;
+  const route = routeLabel(trip);
+  const hasStats = trip.activities.length > 0 || trip.media.length > 0;
+  const canSetDate = isAdmin && !trip.itineraryLocked && !trip.startDate;
+  const dates = [formatShortDate(trip.startDate), trip.endDate !== trip.startDate && formatShortDate(trip.endDate)]
+    .filter(Boolean).join(" – ");
   const hasLiked = trip.likedBy.includes(currentUser);
 
   return (
     <View style={styles.section}>
       <View style={styles.overview}>
-        <View style={styles.rowWrap}>
-          <Ionicons name="navigate-outline" size={18} color={colors.accent} />
-          <Text accessibilityRole="header" style={styles.h}>Route</Text>
-        </View>
-        <Text testID="overview-route" style={styles.body}>{routeLabel(trip)}</Text>
-      </View>
-      <View style={styles.overview}>
-        <View style={styles.rowWrap}>
-          <Ionicons name={status === "Live" ? "navigate" : "calendar-outline"} size={18} color={colors.accent} />
-          <Text style={styles.countdown}>{countdownLabel(trip)}</Text>
-          {trip.tripType && <Badge label={trip.tripType} tone="muted" />}
-        </View>
-        {trip.startDate && (
-          <Text style={styles.body}>
-            {formatShortDate(trip.startDate)}
-            {trip.endDate && trip.endDate !== trip.startDate ? ` → ${formatShortDate(trip.endDate)}` : ""}
-          </Text>
-        )}
-        <Text style={styles.body}>
-          {duration} {duration === 1 ? "day" : "days"}
-          {" · "}{trip.travelers} {trip.travelers === 1 ? "traveler" : "travelers"}
+        <Text testID="overview-route" accessibilityRole="header" accessibilityLabel={`Route, ${route}`} style={styles.overviewRoute}>
+          {route}
         </Text>
-        {!!trip.summary && <Text style={styles.body}>{trip.summary}</Text>}
+        {dates ? (
+          <View style={styles.schedule}>
+            <Text style={styles.scheduleDates}>{dates}</Text>
+            {status !== "Planning" && (
+              <View style={styles.rowWrap}>
+                {status === "Live" && <View style={styles.liveDot} />}
+                <Text style={[styles.scheduleStatus, status === "Live" && { color: colors.mint }]}>
+                  {countdownLabel(trip, status)}
+                </Text>
+              </View>
+            )}
+          </View>
+        ) : null}
+        {!dates && !canSetDate && <Text style={styles.scheduleDates}>Flexible dates</Text>}
       </View>
-      {isAdmin && !trip.itineraryLocked ? (
+      {canSetDate ? (
         <DateField
           label="Start date"
           placeholder="Set dates for your itinerary"
@@ -282,18 +269,13 @@ function Overview({
       ) : null}
 
       <ProgressSummary trip={trip} />
-      {(budget != null || spent > 0) && (
-        <View style={styles.overview}>
-          <Text accessibilityRole="header" style={styles.h}>Private spending</Text>
-          <Text style={styles.body}>
-            {formatMoney(spent, ledger.currency)} spent{budget != null ? ` of ${formatMoney(budget, ledger.currency)}` : ""}
-          </Text>
-          {budget != null && (
-            <Text style={spent > budget ? styles.overBudget : styles.hint}>
-              {formatMoney(Math.abs(budget - spent), ledger.currency)} {spent > budget ? "over budget" : "remaining"}
-            </Text>
-          )}
-        </View>
+      {(hasStats || !!trip.summary || !!trip.tripType) && (
+        <Disclosure title="Trip insights" id="trip-insights"
+          summary={hasStats ? `${trip.activities.length} ${trip.activities.length === 1 ? "activity" : "activities"} · ${trip.media.length} ${trip.media.length === 1 ? "memory" : "memories"}` : undefined}>
+          {!!trip.tripType && <Text style={styles.h}>{trip.tripType === "Road Trip" ? "Road trip" : `${trip.tripType} trip`}</Text>}
+          {!!trip.summary && <Text style={styles.body}>{trip.summary}</Text>}
+          {hasStats && <Insights trip={trip} />}
+        </Disclosure>
       )}
       <Text accessibilityRole="header" style={styles.h}>Discussion{trip.comments.length ? ` · ${trip.comments.length}` : ""}</Text>
       <View style={styles.composerRow}>
@@ -360,13 +342,15 @@ export function ItineraryView({
   const canEdit = hasEditAccess && !trip.itineraryLocked && !lockBusy;
   const editAllowed = useRef(canEdit);
   editAllowed.current = canEdit;
-  const [filter, setFilter] = useState<TrackingFilter>("all");
-  const [scope, setScope] = useState<Scope>(() =>
-    routeStops(trip, "activities").stops.length ? "activities" : "destinations");
+  const [scope, setScope] = useState<Scope>("all");
+  useEffect(() => {
+    if (!showMap) setScope("all");
+  }, [showMap]);
   const [editor, setEditor] = useState<{ day: number; activity?: TripActivity; pin?: PickedLocation; destinationId?: string }>();
   const [assignTarget, setAssignTarget] = useState<TripActivity | null>(null);
+  const [expandedActivity, setExpandedActivity] = useState<string>();
   const [activityMenu, setActivityMenu] = useState<string>();
-  const editDays = canEdit && !shared && filter === "all";
+  const editDays = canEdit && !shared;
   const scrollToNewDay = useRef<number | undefined>(undefined);
   const drag = useDayDrag(moveDay);
 
@@ -394,7 +378,7 @@ export function ItineraryView({
 
   const status = tripStatus(trip);
   const activeDay = status === "Live" ? currentDay(trip) : null;
-  const [expandedDays, setExpandedDays] = useState<Set<number>>(() => new Set(activeDay ? [activeDay] : days));
+  const [expandedDays, setExpandedDays] = useState<Set<number>>(() => new Set([activeDay ?? 1]));
   function moveDay(from: number, to: number) {
     if (!editAllowed.current) return;
     actions.moveTripDay(trip.id, from, to);
@@ -427,7 +411,6 @@ export function ItineraryView({
   }
 
   function revealDay(day: number) {
-    setFilter("all");
     if (day > 0) setExpandedDays(prev => new Set(prev).add(day));
   }
 
@@ -465,7 +448,6 @@ export function ItineraryView({
   }
 
   function renderActivity(a: TripActivity, index: number, items: TripActivity[]) {
-    if (filter !== "all" && a.status !== filter) return null;
     const destination = a.destinationId && stops.get(a.destinationId);
     const travel = legMinutes(a, index, items);
     const duration = activityMinutes(a);
@@ -473,33 +455,41 @@ export function ItineraryView({
       travel != null ? `${a.travelMinutes == null ? "≈ " : ""}${travel} min travel` : null,
       duration ? `${duration} min here` : null,
     ].filter(Boolean).join(" · ");
+    const expanded = expandedActivity === a.id;
+    const metadata = [a.category, statusLabel[a.status]].join(" · ");
+    const location = [destination, a.location !== destination ? a.location : undefined].filter(Boolean).join(" · ");
+    const transport = a.transport && a.transport !== "None" ? a.transport : undefined;
+    const hasDetails = !!(timing || a.details || a.notes || transport || location || a.confirmation === "tentative" || (offline && a.lat != null));
     return (
       <View key={a.id} testID={`day-${a.day}-item-${index + 1}`} style={styles.activityCard}>
         <View style={styles.activityTop}>
-          <Ionicons name={ACTIVITY_ICONS[a.category]} size={19} color={colors.accent} />
-          {(a.startTime || a.endTime) && <Text style={styles.activityTime}>
-            {a.startTime}{a.endTime ? `${a.startTime ? "–" : "Until "}${a.endTime}` : ""}
-          </Text>}
-          <Text style={styles.activityTitle}>{a.title}</Text>
+          <Pressable testID={`activity-details-${a.day}-${index + 1}`} disabled={!hasDetails}
+            accessibilityRole={hasDetails ? "button" : "text"} accessibilityState={hasDetails ? { expanded } : undefined}
+            onPress={() => setExpandedActivity(expanded ? undefined : a.id)}
+            style={({ pressed }) => [styles.activitySummary, pressed && styles.pressed]}>
+            <Ionicons name={ACTIVITY_ICONS[a.category]} size={20} color={colors.mint} />
+            <View style={{ flex: 1, gap: spacing.xs }}>
+              {(a.startTime || a.endTime) && <Text style={styles.activityTime}>
+                {a.startTime}{a.endTime ? `${a.startTime ? "–" : "Until "}${a.endTime}` : ""}
+              </Text>}
+              <Text style={styles.itemTitle}>{a.title}</Text>
+              <View style={styles.rowWrap}>
+                <Text style={styles.activityMeta}>{metadata}</Text>
+                {a.confirmation === "confirmed" && <Text style={styles.activityTime}>Confirmed</Text>}
+              </View>
+              {!!location && <Text style={styles.activityMeta} numberOfLines={expanded ? undefined : 1}>{location}</Text>}
+            </View>
+            {hasDetails && <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={15} color={colors.textSecondary} />}
+          </Pressable>
           {canEdit && <MoreButton id={`activity-actions-${a.day}-${index + 1}`}
             label={`Actions for ${a.title}`} expanded={activityMenu === a.id}
             onPress={() => setActivityMenu(activityMenu === a.id ? undefined : a.id)} />}
         </View>
         {activityActions(a, index, items)}
-        <View style={styles.rowWrap}>
-          <Badge label={a.category} tone="accent" />
-          <Badge label={a.confirmation === "confirmed" ? "Confirmed" : "Tentative"} tone={a.confirmation === "confirmed" ? "mint" : "muted"} />
-          {a.transport && a.transport !== "None" ? <Badge label={a.transport} tone="muted" /> : null}
-          <Badge label={statusLabel[a.status]} tone={a.status === "completed" ? "mint" : "muted"} />
-        </View>
-        {(destination || a.location) && (
-          <View style={styles.activityTop}>
-            <Ionicons name="location-outline" size={16} color={colors.textSecondary} />
-            <Text style={[styles.activityMeta, { flex: 1 }]}>
-              {[destination, a.location !== destination ? a.location : undefined].filter(Boolean).join(" · ")}
-            </Text>
-          </View>
-        )}
+        {expanded && <>
+          {(transport || a.confirmation === "tentative") && <Text style={styles.activityMeta}>
+            {[transport, a.confirmation === "tentative" ? "Tentative" : undefined].filter(Boolean).join(" · ")}
+          </Text>}
         {offline && a.lat != null && a.lng != null && <Text selectable style={styles.activityMeta}>{pinText(a.lat, a.lng)}</Text>}
         {timing ? <Text style={styles.activityMeta}>{timing}</Text> : null}
         {a.details
@@ -514,6 +504,7 @@ export function ItineraryView({
           : null}
         {a.details?.duration && duration == null ? <Text style={styles.activityMeta}>{a.details.duration}</Text> : null}
         {a.notes ? <Text style={styles.activityNotes}>{a.notes}</Text> : null}
+        </>}
       </View>
     );
   }
@@ -536,9 +527,8 @@ export function ItineraryView({
       )}
       {showMap ? (
         <RoutePlanner trip={trip} bottomPadding={bottomPadding} canEdit={canEdit}
-          scope={typeof scope === "number" && scope > maxDay ? "activities" : scope} onScope={setScope}
-          onTrack={stop => scope === "destinations" ? actions.toggleDestinationVisit(trip.id, stop.id)
-            : actions.setActivityStatus(trip.id, stop.id, stop.status === "completed" ? "planned" : "completed")}
+          scope={typeof scope === "number" && scope > maxDay ? "all" : scope} onScope={setScope}
+          onTrack={id => actions.toggleDestinationVisit(trip.id, id)}
           onAdd={(pin, day, destinationId) => setEditor({ pin, day, destinationId })}
           activityMenu={activityMenu}
           onActivityMenu={id => setActivityMenu(activityMenu === id ? undefined : id)}
@@ -558,20 +548,10 @@ export function ItineraryView({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: bottomPadding, gap: spacing.md }}
         >
-          <Tracking trip={trip} canEdit={canEdit} filter={filter}
-            onFilter={next => {
-              setFilter(next);
-              if (next !== "all") setExpandedDays(new Set(days));
-            }}
-            onToggle={id => actions.toggleDestinationVisit(trip.id, id)} />
           <Text accessibilityRole="header" style={styles.h}>Daily plan</Text>
 
-          {filter !== "all" && !trip.activities.some(a => a.day > 0 && a.status === filter) && (
-            <Text accessibilityLiveRegion="polite" style={styles.dayEmpty}>No {statusLabel[filter].toLowerCase()} activities.</Text>
-          )}
           {days.map((d) => {
             const items = byDay[d];
-            if (filter !== "all" && !items.some(a => a.status === filter)) return null;
             const progress = activityProgress(items);
             const minutes = items.reduce((sum, a, i) => sum + (legMinutes(a, i, items) ?? 0) + (activityMinutes(a) ?? 0), 0);
             const isToday = d === activeDay;
@@ -620,7 +600,7 @@ export function ItineraryView({
                 </View>
                 {isOpen ? (
                   <>
-                    {filter === "all" && minutes > 0 && <Text style={styles.activityMeta}>{minutes} min estimated including travel</Text>}
+                    {minutes > 0 && <Text style={styles.activityMeta}>{minutes} min estimated including travel</Text>}
                     {items.length > 0 ? (
                       items.map(renderActivity)
                     ) : (
@@ -640,13 +620,13 @@ export function ItineraryView({
             );
           })}
 
-          {canEdit && filter === "all" && maxDay < 365 && <PanelButton primary id="extend-trip" text="Add a new day" onPress={() => {
+          {canEdit && maxDay < 365 && <PanelButton primary id="extend-trip" text="Add a new day" onPress={() => {
             scrollToNewDay.current = maxDay + 1;
             actions.extendTrip(trip.id);
             revealDay(maxDay + 1);
           }} />}
 
-          {filter === "all" && (unscheduled.length > 0 || canEdit) ? (
+          {unscheduled.length > 0 || canEdit ? (
             <View style={[styles.dayBlock, styles.bucketBlock]}>
               <View style={styles.dayHeader}>
                 <View style={styles.dayHeaderLeft}>
@@ -686,7 +666,7 @@ export function ItineraryView({
           onSave={activity => {
             if (editor.activity) actions.updateActivity(trip.id, editor.activity.id, activity);
             else actions.addActivity(trip.id, activity);
-            if (showMap && activity.day > 0 && (!editor.activity || scope !== "activities")) {
+            if (showMap && scope !== "all" && activity.day > 0 && (!editor.activity || scope !== "activities")) {
               setScope(activity.day);
             }
             revealDay(activity.day);
@@ -980,7 +960,8 @@ function ActivityModal({
               <View style={styles.modalHandleZone} {...dragResponder.panHandlers}>
                 <View style={styles.modalHandle} />
               </View>
-              <Text accessibilityRole="header" style={styles.modalTitle}>{existing ? "Edit activity" : "Add activity"}</Text>
+              <SheetHeader title={existing ? "Edit activity" : "New activity"} action={existing ? "Save" : "Add"}
+                cancelId="cancel-activity" saveId="save-activity" cancel={dismiss} save={submit} disabled={!canSubmit} />
               <ScrollView
                 testID="activity-form"
                 style={styles.activityForm}
@@ -990,7 +971,7 @@ function ActivityModal({
               >
 
                 <Text style={styles.label}>Type</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Type, ${category}`} accessibilityState={{ expanded: typeOpen }} style={({ pressed }) => [styles.dropdown, pressed && styles.pressed]} onPress={() => setTypeOpen((v) => !v)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Type, ${category}`} accessibilityState={{ expanded: typeOpen }} style={({ pressed }) => [styles.dropdown, pressed && styles.pressed]} onPress={() => { setTypeOpen(v => !v); setDayOpen(false); }}>
                   <Ionicons name={ACTIVITY_ICONS[category]} size={18} color={colors.actionText} />
                   <Text style={styles.dropdownText}>{category}</Text>
                   <Ionicons name={typeOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textTertiary} />
@@ -1020,6 +1001,23 @@ function ActivityModal({
 
                 {cfg.title ? (
                   <Field testID="activity-title" label="Title" value={title} onChange={setTitle} placeholder="e.g. Louvre Museum" />
+                ) : null}
+
+                {typeFields.length > 0 ? (
+                  <Disclosure key={category} id="activity-category-details" title={category + " details"} initialOpen={!cfg.title}>
+                    {!cfg.title && !hasDetail && existing?.category !== category &&
+                      <Text style={styles.modalSub}>Enter at least one detail to name this activity.</Text>}
+                    {typeFields.map((f) => (
+                      <Field
+                        key={f.key}
+                        label={f.label}
+                        value={details[f.key] ?? ""}
+                        onChange={(v) => setDetails((d) => ({ ...d, [f.key]: v }))}
+                        placeholder={f.placeholder}
+                        numeric={f.numeric}
+                      />
+                    ))}
+                  </Disclosure>
                 ) : null}
 
                 <Text style={styles.label}>When</Text>
@@ -1083,20 +1081,6 @@ function ActivityModal({
                   <Field label="Start (optional)" value={startTime} onChange={setStartTime} placeholder="10:00" />
                   <Field label="End (optional)" value={endTime} onChange={setEndTime} placeholder="11:00" />
                 </View>
-                <Text style={styles.label}>Travel to this activity</Text>
-                <Picker options={transportModes} value={transport} onChange={setTransport} />
-                <View style={styles.fieldPair}>
-                  <Field numeric label="Travel (min)" value={travel} onChange={setTravel} placeholder="Optional" />
-                  <Field numeric label="Duration (min)" value={duration} onChange={setDuration} placeholder="Optional" />
-                </View>
-                <Text style={styles.modalSub}>Leave duration blank to use start and end times. An earlier end means the next day. Leave travel blank for a straight-line estimate between pins by foot, road or train.</Text>
-                <Text style={styles.label}>Booking</Text>
-                <Segmented value={confirmation} onChange={setConfirmation}
-                  options={[{ key: "tentative", label: "Tentative" }, { key: "confirmed", label: "Confirmed" }]} />
-                <Text style={styles.label}>Progress</Text>
-                <Segmented value={status} onChange={setStatus}
-                  options={[{ key: "planned", label: "Pending" }, { key: "completed", label: "Visited" }, { key: "skipped", label: "Skipped" }]} />
-
                 {cfg.location ? (
                   <>
                     <Text style={styles.label}>Location</Text>
@@ -1117,35 +1101,29 @@ function ActivityModal({
                   </>
                 ) : null}
 
-                {typeFields.length > 0 ? (
-                  <View style={styles.detailsBox}>
-                    <View style={styles.detailsHead}>
-                      <Ionicons name={ACTIVITY_ICONS[category]} size={15} color={colors.actionText} />
-                      <Text style={styles.detailsHeadText}>{category} details</Text>
-                    </View>
-                    {typeFields.map((f) => (
-                      <Field
-                        key={f.key}
-                        label={f.label}
-                        value={details[f.key] ?? ""}
-                        onChange={(v) => setDetails((d) => ({ ...d, [f.key]: v }))}
-                        placeholder={f.placeholder}
-                        numeric={f.numeric}
-                      />
-                    ))}
-                  </View>
-                ) : null}
-
                 <Field testID="activity-notes" label="Notes (optional)" value={notes} onChange={setNotes} placeholder="Pre-book tickets" />
+                <Disclosure id="activity-travel" title="Travel and duration"
+                  summary={[transport !== "None" && transport, travel && travel + " min travel", duration && duration + " min here"].filter(Boolean).join(" · ")}>
+                  <Text style={styles.label}>Travel to this activity</Text>
+                  <Picker options={transportModes} value={transport} onChange={setTransport} />
+                  <View style={styles.fieldPair}>
+                    <Field numeric label="Travel (min)" value={travel} onChange={setTravel} placeholder="Optional" />
+                    <Field numeric label="Duration (min)" value={duration} onChange={setDuration} placeholder="Optional" />
+                  </View>
+                  <Text style={styles.modalSub}>Leave minutes blank to estimate travel and use the start and end times.</Text>
+                </Disclosure>
+                <Disclosure id="activity-booking" title="Booking and progress"
+                  summary={`${confirmation === "confirmed" ? "Confirmed" : "Tentative"} · ${statusLabel[status]}`}>
+                  <Text style={styles.label}>Booking</Text>
+                  <Segmented value={confirmation} onChange={setConfirmation}
+                    options={[{ key: "tentative", label: "Tentative" }, { key: "confirmed", label: "Confirmed" }]} />
+                  <Text style={styles.label}>Progress</Text>
+                  <Segmented value={status} onChange={setStatus}
+                    options={[{ key: "planned", label: "Pending" }, { key: "completed", label: "Visited" }, { key: "skipped", label: "Skipped" }]} />
+                </Disclosure>
+
               </ScrollView>
-              <View style={styles.modalActions}>
-                <Pressable testID="cancel-activity" accessibilityRole="button" style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]} onPress={dismiss}>
-                  <Text style={styles.ghostBtnText}>Cancel</Text>
-                </Pressable>
-                <Pressable testID="save-activity" accessibilityRole="button" accessibilityState={{ disabled: !canSubmit }} style={({ pressed }) => [styles.saveBtn, !canSubmit && styles.saveBtnDisabled, pressed && styles.pressed]} disabled={!canSubmit} onPress={submit}>
-                  <Text style={styles.saveBtnText}>{existing ? "Save activity" : "Add activity"}</Text>
-                </Pressable>
-              </View>
+
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -1249,55 +1227,41 @@ function Travelers({
     setContact("");
   }
 
-  function cycleRole(current: Role): Role {
-    return current === "admin" ? "traveler" : current === "traveler" ? "follower" : "admin";
-  }
-
   return (
     <View style={styles.section}>
-      <Text style={styles.h}>Travelers ({trip.members.length})</Text>
-      {trip.members.map((m) => (
-        <View key={m.id} style={styles.memberRow}>
-          <MiniAvatar name={m.name} />
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96 }}>
-            <Text style={styles.memberName}>
-              {m.name}
-              {m.name === currentUser ? " (you)" : ""}
-            </Text>
-            {m.contact ? <Text style={styles.memberMeta}>{m.invitedVia}: {m.contact}</Text> : null}
+      <Text style={styles.h}>Group members ({trip.members.length})</Text>
+      {trip.members.map((m, index) => {
+        const canManage = isAdmin && m.id !== "owner" && m.name !== trip.createdBy;
+        return (
+          <View key={m.id} style={styles.memberRow}>
+            <MiniAvatar name={m.name} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.memberName}>{m.name}{m.name === currentUser ? " (you)" : ""}</Text>
+              {m.contact && m.contact !== m.name && <Text style={styles.memberMeta}>{m.contact}</Text>}
+            </View>
+            <Text style={styles.memberMeta}>{roleLabels[m.role]}</Text>
+            {canManage && <MemberActions id={`traveler-actions-${index + 1}`} name={m.name} role={m.role}
+              change={next => actions.updateMemberRole(trip.id, m.id, next)}
+              remove={() => actions.removeMember(trip.id, m.id)} />}
           </View>
-          <Pressable
-            accessibilityRole="button" accessibilityLabel={`${m.name}, ${m.role}`}
-            accessibilityHint={isAdmin && !(API_CONFIG.enabled && m.id === "owner") ? `Change role to ${cycleRole(m.role)}` : undefined}
-            disabled={!isAdmin || (API_CONFIG.enabled && m.id === "owner")}
-            onPress={() => actions.updateMemberRole(trip.id, m.id, cycleRole(m.role))}
-            style={({ pressed }) => [styles.roleBadge, roleTone(m.role), pressed && styles.pressed]}
-          >
-            <Text style={styles.roleBadgeText}>{m.role}</Text>
-          </Pressable>
-          {isAdmin && m.name !== trip.createdBy ? (
-            <MiniBtn label="Remove" tone="danger" onPress={() => actions.removeMember(trip.id, m.id)} />
-          ) : null}
-        </View>
-      ))}
+        );
+      })}
 
       {isAdmin ? (
-        <>
-          <Text accessibilityRole="header" style={styles.h}>{API_CONFIG.enabled ? "Add traveler" : "Invite"}</Text>
+        <Disclosure id="add-traveler" title={API_CONFIG.enabled ? "Add traveler" : "Invite"}>
           {API_CONFIG.enabled ? (
             <Text style={styles.hint}>Add a name to plan and split costs privately. To invite someone to this trip, open Sharing.</Text>
           ) : (
-          <>
-          <Segmented
-            options={[
-              { key: "username", label: "Username" },
-              { key: "email", label: "Email" },
-              { key: "link", label: "Share link" },
-            ]}
-            value={method}
-            onChange={(k) => setMethod(k as typeof method)}
-          />
-          </>)}
+            <Segmented
+              options={[
+                { key: "username", label: "Username" },
+                { key: "email", label: "Email" },
+                { key: "link", label: "Share link" },
+              ]}
+              value={method}
+              onChange={(k) => setMethod(k as typeof method)}
+            />
+          )}
           {method === "link" ? (
             <View style={styles.linkBox}>
               <Text style={styles.linkText}>{shareLink}</Text>
@@ -1306,27 +1270,29 @@ function Travelers({
           ) : (
             <>
               <Field
-                label={method === "email" ? "Email" : "TripSee username"}
+                label={API_CONFIG.enabled ? "Traveler name" : method === "email" ? "Email" : "TripSee username"}
                 value={contact}
                 onChange={setContact}
-                placeholder={method === "email" ? "friend@email.com" : "@traveler"}
+                placeholder={API_CONFIG.enabled ? "Name" : method === "email" ? "friend@email.com" : "@traveler"}
               />
-              <Label text="Role" />
-              <Segmented
-                options={[
-                  { key: "traveler", label: "Traveler" },
-                  { key: "follower", label: "Follower" },
-                  { key: "admin", label: "Admin" },
-                ]}
-                value={role}
-                onChange={(k) => setRole(k as Role)}
-              />
-              <Pressable accessibilityRole="button" style={({ pressed }) => [styles.primary, pressed && styles.pressed]} onPress={invite}>
+              {!API_CONFIG.enabled && <>
+                <Label text="Role" />
+                <Segmented
+                  options={[
+                    { key: "traveler", label: "Traveler" },
+                    { key: "follower", label: "Follower" },
+                    { key: "admin", label: "Admin" },
+                  ]}
+                  value={role}
+                  onChange={(k) => setRole(k as Role)}
+                />
+              </>}
+              <Pressable accessibilityRole="button" disabled={!contact.trim()} style={({ pressed }) => [styles.primary, (pressed || !contact.trim()) && styles.pressed]} onPress={invite}>
                 <Text style={styles.primaryText}>{API_CONFIG.enabled ? "Add traveler" : "Send invite"}</Text>
               </Pressable>
             </>
           )}
-        </>
+        </Disclosure>
       ) : (
         <View style={styles.linkBox}>
           <Text style={styles.hint}>Only trip admins can invite members or change roles.</Text>
@@ -1340,23 +1306,29 @@ function Travelers({
 
 function Media({ trip, actions, canEdit }: { trip: Trip; actions: Actions; canEdit: boolean }) {
   const [day, setDay] = useState("1");
+  const [photo, setPhoto] = useState<string>();
+  const insets = useSafeAreaInsets();
   const [caption, setCaption] = useState("");
 
   const maxDay = itineraryLength(trip);
   const days = Array.from({ length: maxDay }, (_, i) => i + 1);
 
-  async function addPhoto() {
-    const p = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!p.granted) return;
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
-    if (!r.canceled && r.assets.length > 0) {
-      actions.addTripMedia(trip.id, {
-        day: Math.max(1, Number(day || "1")),
-        type: "photo",
-        uri: r.assets[0].uri,
-        caption: caption.trim() || undefined,
+  async function addMedia(type: "photo" | "video") {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return Alert.alert("Allow photo access", "Choose TripSee in Settings to allow access to your library.");
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: type === "photo" ? ["images"] : ["videos"], quality: 0.8,
       });
-      setCaption("");
+      if (!result.canceled && result.assets.length > 0) {
+        actions.addTripMedia(trip.id, {
+          day: Number(day), type, uri: result.assets[0].uri,
+          caption: caption.trim() || undefined,
+        });
+        setCaption("");
+      }
+    } catch {
+      Alert.alert("Couldn’t open your library", "Check access to Photos in Settings and try again.");
     }
   }
 
@@ -1366,30 +1338,23 @@ function Media({ trip, actions, canEdit }: { trip: Trip; actions: Actions; canEd
     setCaption("");
   }
 
-  function addVideo() {
-    actions.addTripMedia(trip.id, {
-      day: Math.max(1, Number(day || "1")),
-      type: "video",
-      caption: caption.trim() || undefined,
-    });
-    setCaption("");
-  }
-
   return (
     <View style={styles.section}>
       {canEdit ? (
         <View style={styles.form}>
           <Label text="Day" />
-          <Picker options={days.map(String)} value={day} onChange={setDay} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Picker options={days.map(String)} value={day} onChange={setDay} />
+          </ScrollView>
           <Field label="Caption / note" value={caption} onChange={setCaption} placeholder="Best sunset ever" />
           <View style={styles.rowWrap}>
-            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.mediaBtn, pressed && styles.pressed]} onPress={addPhoto}>
+            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.mediaBtn, pressed && styles.pressed]} onPress={() => void addMedia("photo")}>
               <Text style={styles.mediaBtnText}>+ Photo</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.mediaBtn, pressed && styles.pressed]} onPress={addVideo}>
+            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.mediaBtn, pressed && styles.pressed]} onPress={() => void addMedia("video")}>
               <Text style={styles.mediaBtnText}>+ Video</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.mediaBtn, pressed && styles.pressed]} onPress={addNote}>
+            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.mediaBtn, (pressed || !caption.trim()) && styles.pressed]} disabled={!caption.trim()} onPress={addNote}>
               <Text style={styles.mediaBtnText}>+ Note</Text>
             </Pressable>
           </View>
@@ -1409,26 +1374,37 @@ function Media({ trip, actions, canEdit }: { trip: Trip; actions: Actions; canEd
             <View style={styles.headerRow}>
               <Text style={styles.dayTitle}>{d === 0 ? "Unscheduled" : `Day ${d}`}</Text>
               <Text style={styles.hint}>
-                {photos} photos · {videos} videos · {notes} notes
+                {[photos && `${photos} ${photos === 1 ? "photo" : "photos"}`, videos && `${videos} ${videos === 1 ? "video" : "videos"}`, notes && `${notes} ${notes === 1 ? "note" : "notes"}`].filter(Boolean).join(" · ")}
               </Text>
             </View>
             <View style={styles.mediaGrid}>
               {items.map((m) => (
-                <View key={m.id} style={styles.mediaCard}>
-                  {m.type === "photo" && m.uri ? (
-                    <Image source={{ uri: m.uri }} style={styles.mediaThumb} />
+                <View key={m.id} style={[styles.mediaCard, m.type === "note" && styles.noteCard]}>
+                  {m.type === "note" && m.caption ? null : m.type === "photo" && m.uri ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="View photo" onPress={() => setPhoto(m.uri)}>
+                      <Image source={{ uri: m.uri }} style={styles.mediaThumb} />
+                    </Pressable>
+                  ) : m.type === "video" && Platform.OS === "ios" && m.uri?.startsWith("file://") ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Share video" style={[styles.mediaThumb, styles.mediaPlaceholder]}
+                      onPress={() => Share.share({ url: m.uri! }).catch(() => Alert.alert("Video unavailable on this device"))}>
+                      <Ionicons name="share-outline" size={22} color={colors.mint} />
+                      <Text style={styles.hint}>Share video</Text>
+                    </Pressable>
                   ) : (
                     <View style={[styles.mediaThumb, styles.mediaPlaceholder]}>
-                      <Text style={styles.mediaGlyph}>{m.type === "video" ? "▶" : "✎"}</Text>
+                      <Ionicons name={m.type === "video" ? "videocam-outline" : m.type === "photo" ? "image-outline" : "document-text-outline"}
+                        size={22} color={colors.textSecondary} />
                     </View>
                   )}
                   {m.caption ? (
-                    <Text style={styles.mediaCaption} numberOfLines={2}>
+                    <Text selectable style={styles.mediaCaption}>
                       {m.caption}
                     </Text>
                   ) : null}
                   {canEdit ? (
-                    <Pressable accessibilityLabel={`Delete ${m.type}${m.caption ? ", " + m.caption : ""}`} accessibilityRole="button" style={({ pressed }) => [styles.mediaDelete, pressed && styles.pressed]} onPress={() => actions.deleteTripMedia(trip.id, m.id)}>
+                    <Pressable accessibilityLabel={`Delete ${m.type}${m.caption ? ", " + m.caption : ""}`} accessibilityRole="button" style={({ pressed }) => [styles.mediaDelete, pressed && styles.pressed]} onPress={() =>
+                      Alert.alert("Remove from trip?", m.caption || m.type, [{ text: "Cancel", style: "cancel" },
+                        { text: "Remove", style: "destructive", onPress: () => actions.deleteTripMedia(trip.id, m.id) }])}>
                       <Text style={styles.mediaDeleteText}>✕</Text>
                     </Pressable>
                   ) : null}
@@ -1438,6 +1414,19 @@ function Media({ trip, actions, canEdit }: { trip: Trip; actions: Actions; canEd
           </View>
         );
       })}
+      {photo && (
+        <Modal visible animationType="fade" onRequestClose={() => setPhoto(undefined)}>
+          <View accessibilityViewIsModal style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={() => setPhoto(undefined)} style={styles.iconAction}>
+              <Ionicons name="close" size={24} color={colors.textPrimary} />
+            </Pressable>
+            <ScrollView maximumZoomScale={4} contentContainerStyle={{ flexGrow: 1 }} centerContent>
+              <Image source={{ uri: photo }} resizeMode="contain" style={{ flex: 1, width: "100%" }}
+                onError={() => { setPhoto(undefined); Alert.alert("Photo unavailable on this device"); }} />
+            </ScrollView>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -1541,7 +1530,7 @@ function Insights({ trip }: { trip: Trip }) {
         <Stat value={`${media}`} label="Media" />
       </View>
 
-      <Text style={styles.h}>Route</Text>
+      <Text style={styles.h}>Activity locations</Text>
       {locations.length === 0 ? (
         <Text style={styles.empty}>Add locations to activities to see your route.</Text>
       ) : (
@@ -1560,14 +1549,13 @@ function Insights({ trip }: { trip: Trip }) {
 
 /* ============================ helpers & atoms ============================ */
 
-function countdownLabel(trip: Trip): string {
-  const status = tripStatus(trip);
+function countdownLabel(trip: Trip, status: ReturnType<typeof tripStatus>): string {
   if (status === "Upcoming" && trip.startDate) {
     const days = daysUntil(trip.startDate);
-    return days <= 0 ? "Starting today" : `Starts in ${days} day${days === 1 ? "" : "s"}`;
+    return days === 1 ? "Tomorrow" : `In ${days} days`;
   }
-  if (status === "Live") return `Live now · Day ${currentDay(trip)} of ${trip.totalDays ?? itineraryLength(trip)}`;
-  if (status === "Completed") return "Trip completed";
+  if (status === "Live") return `Day ${currentDay(trip)}`;
+  if (status === "Completed") return "Completed";
   return "Flexible dates";
 }
 
@@ -1583,12 +1571,6 @@ function colorFor(name: string): string {
   let h = 0;
   for (let i = 0; i < name.length; i += 1) h = name.charCodeAt(i) + ((h << 5) - h);
   return palette[Math.abs(h) % palette.length];
-}
-
-function roleTone(role: Role) {
-  if (role === "admin") return { backgroundColor: "rgba(210,90,78,0.18)", borderColor: colors.primary };
-  if (role === "traveler") return { backgroundColor: colors.accentSoft, borderColor: colors.accent };
-  return { backgroundColor: colors.surfaceMuted, borderColor: colors.border };
 }
 
 function MiniAvatar({ name }: { name: string }) {
@@ -1714,13 +1696,11 @@ const styles = StyleSheet.create({
   root: { gap: spacing.md },
   pressed: { opacity: 0.65 },
   overview: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
-  overBudget: { color: colors.warning, fontSize: typography.caption, fontWeight: "700" },
   firstActivity: { backgroundColor: colors.primary, borderColor: colors.primary, borderStyle: "solid", paddingHorizontal: spacing.md },
   firstActivityText: { color: colors.textPrimary },
   navWrap: { gap: spacing.sm },
-  catRow: { flexDirection: "row", gap: spacing.sm },
+  catRow: { flexDirection: "row", gap: spacing.xs, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.xs },
   catRowWrapped: { flexWrap: "wrap" },
-  catBtnTop: { backgroundColor: colors.surface },
   catBtnStacked: { flexDirection: "column", gap: spacing.xs, paddingHorizontal: spacing.xs },
   catBtnWrapped: { flexBasis: "46%" },
   catBtn: {
@@ -1730,18 +1710,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.xs,
     paddingHorizontal: spacing.xs,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.sm,
   },
-  catBtnActive: { backgroundColor: colors.primary, borderColor: colors.mint },
+  catBtnActive: { backgroundColor: colors.primary },
   catText: { flexShrink: 1, textAlign: "center", color: colors.textSecondary, fontWeight: "800", fontSize: typography.caption },
   catTextActive: { color: colors.textPrimary },
 
-  subTabRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  subTabRow: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.xs },
   subTab: {
     minHeight: 48,
     minWidth: 48,
@@ -1750,14 +1727,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderBottomWidth: 2,
+    borderColor: "transparent",
   },
-  subTabActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  subTabActive: { borderColor: colors.mint },
   subTabText: { color: colors.textSecondary, fontWeight: "700", fontSize: typography.caption },
-  subTabTextActive: { color: colors.background },
+  subTabTextActive: { color: colors.mint },
 
   section: { gap: spacing.md },
   h: { color: colors.textPrimary, fontSize: typography.h3, fontWeight: "800", marginTop: spacing.xs },
@@ -1768,7 +1743,11 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   rowWrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, alignItems: "center" },
 
-  countdown: { color: colors.accent, flexShrink: 1, fontWeight: "800", fontSize: typography.h3 },
+  overviewRoute: { color: colors.textPrimary, fontSize: typography.h3, fontWeight: "700", lineHeight: 24 },
+  schedule: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: spacing.sm },
+  scheduleDates: { color: colors.textSecondary, fontSize: 14 },
+  scheduleStatus: { color: colors.textSecondary, fontWeight: "600", fontSize: 14 },
+  liveDot: { height: 7, width: 7, backgroundColor: colors.mint, borderRadius: 4 },
   statGrid: { flexDirection: "row", gap: spacing.sm },
   stat: {
     flex: 1,
@@ -1930,22 +1909,6 @@ const styles = StyleSheet.create({
   },
   locBtnText: { flex: 1, color: colors.textPrimary, fontSize: typography.body, fontWeight: "600" },
   locBtnPlaceholder: { color: colors.textTertiary, fontWeight: "400" },
-  modalActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  ghostBtn: {
-    minHeight: 48,
-    flex: 1,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surfaceMuted,
-  },
-  ghostBtnText: { color: colors.textSecondary, fontWeight: "700" },
-  saveBtn: { minHeight: 48, justifyContent: "center", flex: 2, borderRadius: radius.md, alignItems: "center", paddingVertical: spacing.md, backgroundColor: colors.primary },
-  saveBtnDisabled: { opacity: 0.4 },
-  saveBtnText: { color: colors.textPrimary, fontWeight: "800" },
-
   dayBlock: { gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
   dayBlockToday: {
     backgroundColor: colors.primarySoft,
@@ -2007,6 +1970,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
+  activitySummary: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 48 },
+  itemTitle: { color: colors.textPrimary, fontSize: typography.body, fontWeight: "700" },
   activityTop: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, alignItems: "center" },
   activityTime: { color: colors.accent, fontWeight: "800", fontSize: typography.caption, fontVariant: ["tabular-nums"] },
   activityTitle: { color: colors.textPrimary, fontWeight: "800", fontSize: typography.h3, flexGrow: 1, flexShrink: 1, flexBasis: 112 },
@@ -2014,16 +1979,6 @@ const styles = StyleSheet.create({
   activityNotes: { color: colors.textSecondary, fontSize: typography.caption, lineHeight: 18 },
   activityDetail: { color: colors.textSecondary, fontSize: typography.caption, lineHeight: 18 },
   activityDetailLabel: { color: colors.textTertiary, fontWeight: "700" },
-  detailsBox: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  detailsHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  detailsHeadText: { color: colors.actionText, fontWeight: "800", fontSize: typography.caption },
   activityActions: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong, paddingTop: spacing.sm, flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.xs },
 
   badge: { maxWidth: "100%", borderRadius: radius.pill, paddingHorizontal: spacing.sm + 2, paddingVertical: 3, borderWidth: 1 },
@@ -2042,8 +1997,6 @@ const styles = StyleSheet.create({
   memberRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   memberName: { color: colors.textPrimary, fontWeight: "700" },
   memberMeta: { color: colors.textTertiary, fontSize: typography.micro },
-  roleBadge: { minHeight: 48, justifyContent: "center", borderRadius: radius.pill, paddingHorizontal: spacing.sm + 2, paddingVertical: 4, borderWidth: 1 },
-  roleBadgeText: { color: colors.textPrimary, fontWeight: "800", fontSize: typography.micro, textTransform: "capitalize" },
 
   segmented: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: 3 },
   segment: { minHeight: 48, justifyContent: "center", flexGrow: 1, paddingHorizontal: spacing.xs, alignItems: "center", paddingVertical: spacing.sm, borderRadius: radius.sm },
@@ -2066,10 +2019,10 @@ const styles = StyleSheet.create({
   mediaBtnText: { color: colors.actionText, fontWeight: "800", fontSize: typography.caption },
   mediaGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   mediaCard: { width: "31%", gap: 4 },
+  noteCard: { width: "100%", minHeight: 48, paddingRight: 48, paddingVertical: spacing.sm },
   mediaThumb: { width: "100%", height: 90, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted },
   mediaPlaceholder: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
-  mediaGlyph: { color: colors.textSecondary, fontSize: 22 },
-  mediaCaption: { color: colors.textSecondary, fontSize: typography.micro },
+  mediaCaption: { color: colors.textSecondary, fontSize: typography.body },
   mediaDelete: { position: "absolute", top: 0, right: 0, width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   mediaDeleteText: { color: colors.textPrimary, fontSize: 14, fontWeight: "800", backgroundColor: colors.background, padding: spacing.xs, borderRadius: radius.sm, overflow: "hidden" },
 

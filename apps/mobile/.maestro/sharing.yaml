@@ -77,6 +77,11 @@ appId: ${APP_ID}
     id: section-access
 - scrollUntilVisible:
     element:
+      id: invite-options
+- tapOn:
+    id: invite-options
+- scrollUntilVisible:
+    element:
       id: share-role-traveler
 - tapOn:
     id: share-role-traveler
@@ -240,7 +245,7 @@ appId: ${APP_ID}
     id: workspace-itinerary
 - scrollUntilVisible:
     element:
-      text: "Lake walk"
+      text: ".*Lake walk.*"
 
 - tapOn:
     id: workspace-group

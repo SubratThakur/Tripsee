@@ -47,7 +47,7 @@ export function Welcome({ children, compact = false }: React.PropsWithChildren<{
   return (
     <SafeAreaView style={styles.root}>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.scroll}>
           <View style={styles.frame}>
             <Brand compact={compact} />
             {!compact && <Landscape />}

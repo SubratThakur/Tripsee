@@ -15,7 +15,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import MapView, { Marker, PROVIDER_DEFAULT, Region } from "react-native-maps";
 import { colors, radius, spacing, typography } from "../theme/tokens";
@@ -52,6 +52,7 @@ export function LocationPickerModal(props: PickerProps & { visible: boolean }) {
 // A fresh instance per opening keeps draft edits independent of parent renders.
 export function LocationPicker({ initial, initialQuery = "", nearby, selectResultOnTap, onClose, onSelect }: PickerProps) {
   const motion = useMotion();
+  const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView | null>(null);
   const [query, setQuery] = useState(initial ? "" : initialQuery.slice(0, 120));
   const [source, setSource] = useState<PlaceResults["source"]>();
@@ -159,17 +160,17 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
     setPicked({ label: pinText(lat, lng), short: picked?.short, lat, lng });
   }
 
-  const initialRegion: Region = picked
-    ? { latitude: picked.lat, longitude: picked.lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }
+  // Center on the trip without treating its first pin as a selection.
+  const center = initial ?? nearby?.[0];
+  const delta = initial ? 0.05 : 0.5;
+  const initialRegion: Region = center
+    ? { latitude: center.lat, longitude: center.lng, latitudeDelta: delta, longitudeDelta: delta }
     : FALLBACK_REGION;
 
   return (
     <KeyboardAvoidingView accessibilityViewIsModal style={styles.root}
       behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <SafeAreaView
-        edges={["top"]}
-        style={styles.headerSafe}
-      >
+      <View style={[styles.headerSafe, { paddingTop: insets.top }]}>
         <View style={styles.headerRow}>
           <Pressable testID="place-close" accessibilityRole="button" accessibilityLabel="Close location picker" style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]} onPress={close}>
             <Ionicons name="close" size={22} color={colors.textPrimary} />
@@ -185,7 +186,7 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
             style={styles.searchInput}
             value={query}
             onChangeText={changeQuery}
-            placeholder="City or 48.86, 2.35"
+            placeholder="Place or coordinates"
             placeholderTextColor={colors.textSecondary}
             returnKeyType="search"
             autoCorrect={false}
@@ -201,8 +202,8 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
             <Text style={styles.actionText}>Search</Text>
           </Pressable>
         </View>
-        <Text style={styles.guide}>Search by name or coordinates, or tap the map. Drag the pin to adjust.</Text>
-      </SafeAreaView>
+        {!query.trim() && <Text style={styles.guide}>Tap the map to drop a pin. Drag to adjust.</Text>}
+      </View>
 
         {results.length > 0 ? (
           <View style={styles.results}>
@@ -226,7 +227,7 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
                     <Text style={styles.resultTitle} numberOfLines={1}>
                       {item.short}
                     </Text>
-                    {item.label !== item.short && <Text style={styles.resultSub}>{item.label}</Text>}
+                    {item.label !== item.short && <Text style={styles.resultSub} numberOfLines={2}>{item.label}</Text>}
                   </View>
                   {selectResultOnTap && <Ionicons name="add-circle-outline" size={22} color={colors.actionText} />}
                 </Pressable>
@@ -265,7 +266,7 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
           ) : null}
         </MapView>
       </View>
-      {(picked || !query.trim()) && <SafeAreaView edges={["bottom"]} style={styles.footer}>
+      {picked && <SafeAreaView edges={["bottom"]} style={styles.footer}>
         {picked ? (
           <View style={styles.pickedRow}>
             <Ionicons name="pin" size={18} color={colors.actionText} />

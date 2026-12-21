@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { estimateRoute, estimateLeg, planRequest, searchLocalPlaces, type Trip } from "@tripsee/shared";
-import { formatLeg, routeStops } from "../src/state/route";
+import { formatLeg, groupPins, mapStops, pinDayLabel, pinKey, routeStops } from "../src/state/route";
 import { searchPlaces, requestRoute } from "../src/api/places";
 import { API_CONFIG } from "../src/api/config";
 
@@ -42,6 +42,51 @@ test("route scopes keep activity order, exclude unscheduled ideas and count miss
   expect(routeStops(trip, "activities").stops.map(stop => stop.id)).toEqual(["a","b","day2"]);
   expect(routeStops(trip, 1).stops.map(stop => stop.id)).toEqual(["a","b"]);
   expect(routeStops(trip, 2).missing).toBe(0);
+});
+
+test("all pins includes destinations and ideas without changing the scheduled route", () => {
+  const event = { title: "Visit", status: "planned", category: "Activity", day: 1 } as const;
+  const trip: Trip = {
+    name: "Test", id: "one", travelers: 2, destination: "First", visibility: "private",
+    destinations: [{ id: "same", name: "First", lat: 0, lng: 3 }, { id: "other", name: "Other", ...east }],
+    activities: [
+      { ...event, id: "day2", day: 2, ...east },
+      { ...event, id: "idea", day: 0, lat: 1, lng: 2 },
+      { ...event, id: "same", ...origin },
+      { ...event, id: "missing" },
+    ],
+    createdBy: "Lee", createdAt: new Date().toISOString(), likedBy: [], members: [], comments: [], polls: [], tripExpenses: [], media: [],
+  };
+  const { stops, pins } = mapStops(trip, "all");
+  expect(pins.map(pinKey)).toEqual(["activity-same", "activity-day2", "destination-same", "destination-other", "activity-idea"]);
+  expect(groupPins(pins).map(({ count, number }) => [number, count])).toEqual([[1, 1], [2, 2], [3, 1], [5, 1]]);
+  expect(groupPins(pins).map(pin => pin.label)).toEqual(["Day 1", "Day 2", "No day", "No day"]);
+  expect(groupPins(mapStops(trip, "destinations").pins).map(pin => pin.label)).toEqual(["No day", "Day 2"]);
+  const linked = { ...trip, activities: [
+    { ...event, id: "stay", day: 4, destinationId: "same" },
+    { ...event, id: "dinner", day: 3, destinationId: "same", ...east },
+    { ...event, id: "idea", day: 0, destinationId: "same", ...east },
+  ] };
+  expect(groupPins(mapStops(linked, "destinations").pins).map(pin => pin.label)).toEqual(["Days 3–4", "No day"]);
+  expect(groupPins(mapStops(linked, 3).pins).map(pin => pin.label)).toEqual(["Day 3"]);
+  expect(stops.map(pinKey)).toEqual(["activity-same", "activity-day2"]);
+  expect(mapStops(trip, 1).pins.map(pinKey)).toEqual(["activity-same"]);
+  expect(mapStops(trip, "activities").missing).toBe(1);
+  const destinations = mapStops(trip, "destinations");
+  expect(destinations.pins.map(pinKey)).toEqual(["destination-same", "destination-other"]);
+  const oneActivity = mapStops({ ...trip, activities: trip.activities.slice(0, 1) }, "all");
+  expect(oneActivity.stops).toEqual(destinations.stops);
+  expect(oneActivity.pins.map(pinKey)).toContain("activity-day2");
+  expect(mapStops({ ...trip, activities: [], destinations: [] }, "all").pins).toEqual([]);
+});
+
+test("a shared marker shows unique visit days in order and keeps the full list for its callout", () => {
+  const stop = { ...origin, title: "Park", status: "planned" as const };
+  const pins = [5, 1, 2, 1, 0].map((day, i) => ({ ...stop, id: String(i), day }));
+  expect(groupPins(pins)).toMatchObject([{ count: 5, label: "Days 1–2, 5" }]);
+  expect(pinDayLabel(new Set([12, 10, 22, 365]))).toEqual({
+    label: "Day 10 +3", fullLabel: "Days 10, 12, 22, 365",
+  });
 });
 
 test("demo lookup and planning use no network, and connected search falls back to the catalog", async () => {

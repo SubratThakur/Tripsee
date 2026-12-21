@@ -28,6 +28,15 @@ appId: ${APP_ID}
 - tapOn: "Plan your first trip"
 - tapOn:
     id: trip-name
+- inputText: "Discard this draft"
+- tapOn:
+    id: trip-cancel
+- assertVisible: "Where to first[?]"
+- tapOn:
+    id: add-trip
+- assertNotVisible: "Discard this draft"
+- tapOn:
+    id: trip-name
 - inputText: "Lake trip"
 - tapOn:
     id: trip-destination
@@ -48,6 +57,18 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Lake trip"
     timeout: 15000
+- tapOn:
+    id: alerts-tab
+- tapOn:
+    id: alerts-shared
+- tapOn:
+    id: open-profile
+- tapOn: "Edit profile"
+- tapOn:
+    id: profile-cancel
+- tapOn: "Back"
+- assertVisible:
+    id: alerts-shared
 - tapOn:
     id: open-profile
 - scrollUntilVisible:

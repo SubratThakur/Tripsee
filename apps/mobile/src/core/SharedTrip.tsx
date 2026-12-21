@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { GroupPolls } from "./Polls";
 import { GroupExpenses } from "./Expenses";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -87,14 +88,20 @@ export function SharedTrip({ shareId, currentUserId, onBack }: {
   const visible = tabs.includes(section) ? section : "Plan";
   return <SafeAreaView style={styles.root} testID="shared-plan">
     <View style={styles.row}>
-      <PanelButton text="‹ Alerts" label="Back to alerts" disabled={busy} onPress={() => discard(onBack)} />
-      <PanelButton text="Reload" disabled={busy} onPress={() => discard(() => void refresh("reload"))} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to alerts" disabled={busy}
+        style={styles.icon} onPress={() => discard(onBack)}>
+        <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+      </Pressable>
+      <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{trip?.name ?? "Shared trip"}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Reload" disabled={busy}
+        style={styles.icon} onPress={() => discard(() => void refresh("reload"))}>
+        <Ionicons name="refresh" size={22} color={colors.textPrimary} />
+      </Pressable>
       {draft && dirty && !draft.stale && !trip?.itineraryLocked &&
         <PanelButton primary text="Save plan" disabled={busy} onPress={() => void refresh(draft)} />}
     </View>
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.notice}>{error}</Text>}
     {draft && trip ? <>
-      <Text accessibilityRole="header" style={styles.title}>{trip.name}</Text>
       <Text accessibilityLiveRegion="polite" style={styles.info}>{trip.destination} · {draft.role === "follower" ? "Read only" : draft.role}
         {busy ? " · Syncing…" : dirty ? <Text style={styles.dirty}> · Unsaved edits</Text> : ""}</Text>
       {draft.stale && <Text style={styles.notice} accessibilityRole="alert" accessibilityLiveRegion="assertive">The plan changed. Review your edits and reload to see the latest version.</Text>}
@@ -125,7 +132,8 @@ export function SharedTrip({ shareId, currentUserId, onBack }: {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  row: { flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, rowGap: spacing.xs },
+  icon: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  row: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, rowGap: spacing.xs },
   tab: { minHeight: 48, minWidth: 48, paddingHorizontal: spacing.sm, justifyContent: "center",
     alignItems: "center", borderBottomWidth: 3, borderColor: "transparent" },
   active: { borderBottomColor: colors.mint, backgroundColor: colors.surfaceMuted,
@@ -134,7 +142,7 @@ const styles = StyleSheet.create({
   activeLabel: { color: colors.mint, fontWeight: "800" },
   dirty: { color: colors.gold },
   dim: { opacity: 0.65 },
-  title: { color: colors.textPrimary, fontWeight: "800", fontSize: 22, marginHorizontal: spacing.lg },
+  title: { flex: 1, color: colors.textPrimary, fontWeight: "700", fontSize: typography.h3 },
   info: { color: colors.textSecondary, marginHorizontal: spacing.lg },
   notice: { color: colors.warning, marginHorizontal: spacing.lg, marginVertical: spacing.sm },
 });
