@@ -4,6 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../theme/tokens";
 import { useMotion } from "../theme/Motion";
+import { ReleaseLinks } from "./ReleaseLinks";
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   const size = compact ? 32 : 50;
@@ -57,6 +58,7 @@ export function Welcome({ children, compact = false }: React.PropsWithChildren<{
                 <Text style={styles.detail}>Map each stop, build a day-by-day itinerary and split costs with friends.</Text>
               </>}
               {children}
+              <ReleaseLinks />
             </View>
           </View>
         </ScrollView>

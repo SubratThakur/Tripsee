@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: tripsee-production-api
+    runtime: docker
+    plan: starter
+    region: oregon
+    branch: main
+    autoDeployTrigger: "off"
+    dockerfilePath: ./apps/api/Dockerfile
+    preDeployCommand: node --import tsx src/migrate.ts
+    dockerCommand: node --import tsx src/server.ts
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_ENV
+        value: production
+      - key: TRIPSEE_RUNTIME
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tripsee-production-db
+          property: connectionString
+      - key: TRIPSEE_RESEND_API_KEY
+        sync: false
+      - key: TRIPSEE_EMAIL_FROM
+        sync: false
+      - key: TRIPSEE_OTP_KEY
+        sync: false
+
+databases:
+  - name: tripsee-production-db
+    plan: 0.5c-1g
+    region: oregon
+    postgresMajorVersion: "18"
+    ipAllowList: []

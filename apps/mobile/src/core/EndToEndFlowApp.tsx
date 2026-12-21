@@ -7,6 +7,7 @@ import { Disclosure, PanelButton, SheetHeader } from "./PanelControls";
 import { SharedTrip } from "./SharedTrip";
 import { OfflineTrips } from "./OfflineTrips";
 import { LaunchScreen } from "./LaunchScreen";
+import { ReleaseLinks } from "./ReleaseLinks";
 import { useStartup } from "../startup/useStartup";
 import { DestinationEditor } from "./DestinationEditor";
 import { LocationPicker } from "./LocationPicker";
@@ -1414,6 +1415,7 @@ function ProfileScreen({
         <Pressable accessibilityRole="button" testID="logout" disabled={deleting} style={styles.logoutBtn} onPress={onLogout}>
           <Text style={styles.logoutText}>{API_CONFIG.enabled ? "Log out" : "Leave demo"}</Text>
         </Pressable>
+        <ReleaseLinks />
       </ScrollView>
     </SafeAreaView>
   );

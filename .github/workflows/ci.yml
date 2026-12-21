@@ -29,7 +29,8 @@ jobs:
       - name: Verify staging and production bundle configuration
         run: |
           EXPO_PUBLIC_TRIPSEE_VARIANT=staging EXPO_PUBLIC_API_URL=https://staging.tripsee.example/v1 pnpm --filter @tripsee/mobile exec expo export --platform ios --output-dir "$RUNNER_TEMP/tripsee-staging"
-          EXPO_PUBLIC_TRIPSEE_VARIANT=production EXPO_PUBLIC_API_URL=https://api.tripsee.example/v1 pnpm --filter @tripsee/mobile exec expo export --platform android --output-dir "$RUNNER_TEMP/tripsee-production"
+          EXPO_PUBLIC_TRIPSEE_VARIANT=production EXPO_PUBLIC_API_URL=https://api.tripsee.example/v1 EXPO_PUBLIC_PRIVACY_URL=https://tripsee.example/privacy EXPO_PUBLIC_SUPPORT_URL=https://tripsee.example/support pnpm --filter @tripsee/mobile exec expo export --platform ios --output-dir "$RUNNER_TEMP/tripsee-production-ios"
+          EXPO_PUBLIC_TRIPSEE_VARIANT=production EXPO_PUBLIC_API_URL=https://api.tripsee.example/v1 EXPO_PUBLIC_PRIVACY_URL=https://tripsee.example/privacy EXPO_PUBLIC_SUPPORT_URL=https://tripsee.example/support pnpm --filter @tripsee/mobile exec expo export --platform android --output-dir "$RUNNER_TEMP/tripsee-production-android"
 
   container:
     runs-on: ubuntu-24.04

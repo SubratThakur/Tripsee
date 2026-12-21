@@ -2,7 +2,9 @@ import { appleProvider } from "./apple.js";
 import { buildApp, listenBacklog } from "./app.js";
 import { verificationSender } from "./signup.js";
 import { connect } from "./db.js";
+import { checkProductionEnv } from "./production.js";
 
+checkProductionEnv(process.env);
 const { db, pool } = connect();
 const app = buildApp(db, true, {
   photon: process.env.PHOTON_URL,

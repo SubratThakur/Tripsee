@@ -35,7 +35,7 @@ PostgreSQL and mobile app. Create a trip, let it sync, then open
 | Plan a route or track visits | [Itineraries](apps/mobile/README.md#planning-a-route) · [Maps](apps/mobile/README.md#search-and-map-planning) · [Tracking](apps/mobile/README.md#tracking) |
 | Coordinate with friends | [Sharing](apps/mobile/README.md#shared-trips) · [Expenses](apps/mobile/README.md#expenses) · [Polls](apps/mobile/README.md#polls) |
 | Work on the app | [Mobile](apps/mobile/README.md) · [API and migrations](apps/api/README.md) · [Architecture decisions](docs/README.md#feature-guides) |
-| Prepare a release | [Staging and build profiles](docs/staging.md) · [Operations](docs/operations.md) · [Load tests](docs/performance.md) |
+| Prepare a release | [iOS production release](docs/production.md) · [Staging and build profiles](docs/staging.md) · [Operations](docs/operations.md) · [Load tests](docs/performance.md) |
 
 ## Run checks
 
