@@ -35,7 +35,7 @@ From `apps/mobile`, after personal Expo and Apple signing are configured:
 
 ```sh
 eas build --profile production --platform ios
-eas submit --profile production --platform ios
+eas submit --platform ios
 ```
 
 Select the signed build from this release when prompted and use a build image that meets Apple's current [SDK requirement](https://developer.apple.com/support/upcoming-requirements/). The upload becomes available in TestFlight after processing. Test with a small group on physical iPhones.
