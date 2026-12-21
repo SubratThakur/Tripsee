@@ -1,0 +1,16 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "staging": {
+      "environment": "preview",
+      "distribution": "internal",
+      "env": { "EXPO_PUBLIC_TRIPSEE_VARIANT": "staging" }
+    },
+    "production": {
+      "environment": "production",
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": { "EXPO_PUBLIC_TRIPSEE_VARIANT": "production" }
+    }
+  }
+}

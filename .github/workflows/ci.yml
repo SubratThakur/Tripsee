@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: TRIPSEE_BENCH=1 pnpm --filter @tripsee/mobile exec vitest run tests/mobilePerformance.test.ts
+      - name: Verify staging and production bundle configuration
+        run: |
+          EXPO_PUBLIC_TRIPSEE_VARIANT=staging EXPO_PUBLIC_API_URL=https://staging.tripsee.example/v1 pnpm --filter @tripsee/mobile exec expo export --platform ios --output-dir "$RUNNER_TEMP/tripsee-staging"
+          EXPO_PUBLIC_TRIPSEE_VARIANT=production EXPO_PUBLIC_API_URL=https://api.tripsee.example/v1 pnpm --filter @tripsee/mobile exec expo export --platform android --output-dir "$RUNNER_TEMP/tripsee-production"
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      POSTGRES_PASSWORD: tripsee_ci_disposable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: docker compose up -d --build
+      - run: node scripts/smoke-staging.mjs http://127.0.0.1:3000
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down --volumes

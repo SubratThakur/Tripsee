@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Share, StyleSheet, Text, TextInput, View } fr
 import { inviteInput, type Access, type Inbox, type MemberRole } from "@tripsee/shared";
 import { ApiError } from "../api/client";
 import { getAuthToken } from "../api/config";
-import { parseInviteToken, sharingApi } from "../api/sharing";
+import { inviteLink, parseInviteToken, sharingApi } from "../api/sharing";
 import { colors, radius, spacing, typography } from "../theme/tokens";
 
 const roles: MemberRole[] = ["follower", "traveler", "admin"];
@@ -188,7 +188,7 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
       const link = await sharingApi.invite(shareId, { role });
       if (!active()) return;
       try {
-        const result = await Share.share({ message: `tripsee://join/${link.token}` });
+        const result = await Share.share({ message: inviteLink(link.token) });
         if (result.action !== Share.dismissedAction) return "Link created. You can revoke it under Pending invitations.";
       } catch {
         // Don't leave a live invitation when the native share sheet fails to open.

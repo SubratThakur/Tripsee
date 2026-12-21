@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: tripsee-staging-api
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./apps/api/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tripsee-staging-db
+          property: connectionString
+
+databases:
+  - name: tripsee-staging-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "18"
+    ipAllowList: []

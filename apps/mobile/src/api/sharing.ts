@@ -5,8 +5,14 @@ import {
 import { apiFetch } from "./client";
 
 export function parseInviteToken(value: string) {
-  return /^(?:tripsee:\/\/join\/)?([a-f0-9]{64})$/.exec(value.trim())?.[1];
+  const input = value.trim();
+  const prefix = `${inviteScheme}://join/`;
+  const token = input.startsWith(prefix) ? input.slice(prefix.length) : input;
+  return /^[a-f0-9]{64}$/.test(token) ? token : undefined;
 }
+
+const inviteScheme = process.env.EXPO_PUBLIC_TRIPSEE_VARIANT === "staging" ? "tripsee-staging" : "tripsee";
+export const inviteLink = (token: string) => `${inviteScheme}://join/${token}`;
 
 const base = "/sharing";
 export const sharingApi = {
