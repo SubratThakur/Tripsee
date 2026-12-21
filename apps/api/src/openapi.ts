@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { googleLoginSchema, offlineSnapshot, pollBoard, pollChange, expenseMutation, ledgerResponse, progressResponse, accessSchema, inboxSchema, joined, createdInvite, inviteInput, acceptInput, roleInput, sharedView, itineraryInput, placeResults, planRequest, routeResult, batchSchema, loginSchema, verifiedRegisterSchema, requestCodeSchema, account, session, changes, receipt } from "@tripsee/shared";
+import { appleLoginSchema, deleteAccountSchema, passwordResetSchema, googleLoginSchema, offlineSnapshot, pollBoard, pollChange, expenseMutation, ledgerResponse, progressResponse, accessSchema, inboxSchema, joined, createdInvite, inviteInput, acceptInput, roleInput, sharedView, itineraryInput, placeResults, planRequest, routeResult, batchSchema, loginSchema, verifiedRegisterSchema, requestCodeSchema, account, session, changes, receipt } from "@tripsee/shared";
 
 const failure = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
@@ -73,7 +73,13 @@ export const openapi = {
       parameters: parameters("shareId"), get: operation("Read shared itinerary", 200, sharedView),
       put: operation("Save itinerary at current revision, returning 409 on conflict", 200, sharedView, itineraryInput),
     },
-    "/v1/me": { get: operation("Read profile and preferences", 200, account) },
+    "/v1/auth/apple": { post: operation("Sign in with an Apple authorization code", 200, session, appleLoginSchema, true) },
+    "/v1/auth/password/reset/code": { post: operation("Request a password recovery code", 204, undefined, requestCodeSchema, true) },
+    "/v1/auth/password/reset": { post: operation("Change password and revoke sessions", 204, undefined, passwordResetSchema, true) },
+    "/v1/me": {
+      get: operation("Read profile and preferences", 200, account),
+      delete: operation("Delete your account and owned trips", 204, undefined, deleteAccountSchema),
+    },
     "/v1/sync/mutations": { post: operation("Apply one edit per entity per batch", 200, receipt, batchSchema) },
     "/v1/sync/changes": { get: {
       ...syncRead,

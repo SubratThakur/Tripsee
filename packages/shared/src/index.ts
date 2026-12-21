@@ -28,9 +28,15 @@ export const registerSchema = loginSchema.extend({ fullName: name, gender: gende
 export const requestCodeSchema = loginSchema.pick({ email: true });
 export const signupCodeSchema = z.string().regex(/^[0-9]{6}$/);
 export const verifiedRegisterSchema = registerSchema.extend({ code: signupCodeSchema });
+export const passwordResetSchema = loginSchema.extend({ code: signupCodeSchema });
+export const appleLoginSchema = z.strictObject({
+  code: z.string().min(1).max(4096),
+  fullName: name.optional(),
+});
+export const deleteAccountSchema = z.strictObject({ appleCode: appleLoginSchema.shape.code.optional() });
 export const googleLoginSchema = z.strictObject({ idToken: z.string().min(1).max(8192) });
 export const profileSchema = z.strictObject({
-  fullName: name, authMode: z.enum(["email", "google"]), gender: genderSchema.optional(),
+  fullName: name, authMode: z.enum(["email", "google", "apple"]), gender: genderSchema.optional(),
   phone: text.optional(), homeCity: text.optional(), bio: text.optional(),
 });
 export const preferencesSchema = z.strictObject({

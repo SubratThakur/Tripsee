@@ -250,8 +250,16 @@ const seedTrips: Trip[] = [
   },
 ];
 
+function accountStorageKey(userId: string) {
+  return `${STORAGE_KEY}:${API_CONFIG.baseUrl}:${userId}`;
+}
+
+export function removeStoredAccount(userId: string) {
+  return AsyncStorage.removeItem(accountStorageKey(userId));
+}
+
 export function usePersistedAppState(session?: AccountSession) {
-  const storageKey = session ? `${STORAGE_KEY}:${API_CONFIG.baseUrl}:${session.userId}` : STORAGE_KEY;
+  const storageKey = session ? accountStorageKey(session.userId) : STORAGE_KEY;
   const [attempt, setAttempt] = useState(0);
   const [storageError, setStorageError] = useState<string>();
   const [state, setState] = useState<AppState>(initialState);

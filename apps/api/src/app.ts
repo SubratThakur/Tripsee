@@ -1,3 +1,4 @@
+import type { AppleProvider } from "./apple.js";
 import type { SignupMail } from "./signup.js";
 import { sharingRoutes } from "./sharing.js";
 import { planRoute, type Providers } from "./routes.js";
@@ -8,7 +9,7 @@ import rateLimit from "@fastify/rate-limit";
 import { eq, sql } from "drizzle-orm";
 import { ZodError, z } from "zod";
 import { batchSchema, planRequest, searchQuery } from "@tripsee/shared";
-import { authenticate, authRoutes } from "./auth.js";
+import { authenticate, authRoutes, deleteAccount } from "./auth.js";
 import { type Db, pullChanges, pushMutations } from "./db.js";
 import { sessions } from "./schema.js";
 
@@ -30,7 +31,7 @@ function requireSession(request: FastifyRequest): Session {
 // Absorb a reconnect burst while Node drains the accept queue. The OS can cap this.
 export const listenBacklog = 2048;
 
-export function buildApp(db: Db, logger = false, providers: Providers = {}, mail?: SignupMail) {
+export function buildApp(db: Db, logger = false, providers: Providers = {}, mail?: SignupMail, apple?: AppleProvider) {
   const app = Fastify({ logger, logController: new Fastify.LogController({ disableRequestLogging: true }), requestTimeout: 30000 });
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("Cache-Control", "no-store");
@@ -66,7 +67,7 @@ export function buildApp(db: Db, logger = false, providers: Providers = {}, mail
       await db.execute(sql`select 1`);
       return { ok: true };
     });
-    authRoutes(routes, db, mail);
+    authRoutes(routes, db, mail, apple);
     routes.register(async (privateRoutes) => {
       privateRoutes.decorateRequest("session", null);
       privateRoutes.addHook("preValidation", async (request, reply) => {
@@ -91,6 +92,8 @@ export function buildApp(db: Db, logger = false, providers: Providers = {}, mail
       privateRoutes.post("/v1/routes/plan", geoLimit, async request =>
         planRoute(planRequest.parse(request.body), providers));
       privateRoutes.get("/v1/me", accountLimit, async (request) => requireSession(request).account);
+      privateRoutes.delete("/v1/me", perAccount(5), (request, reply) =>
+        deleteAccount(db, apple, requireSession(request).account.userId, request.body, reply));
       privateRoutes.post("/v1/auth/logout", accountLimit, async (request, reply) => {
         await db.delete(sessions).where(eq(sessions.tokenHash, requireSession(request).tokenHash));
         return reply.code(204).send();

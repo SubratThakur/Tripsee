@@ -23,7 +23,7 @@ module.exports = ({ config }) => {
     ...config,
     name: staging ? "TripSee Staging" : config.name,
     scheme: staging ? "tripsee-staging" : config.scheme,
-    ios: { ...config.ios, bundleIdentifier: appId },
+    ios: { ...config.ios, bundleIdentifier: appId, usesAppleSignIn: process.env.EXPO_PUBLIC_APPLE_SIGN_IN === "1" },
     android: { ...config.android, package: appId },
     plugins: [...config.plugins, "./withIosPodMinimum", ...(ios ? [["@react-native-google-signin/google-signin", {
       iosUrlScheme: ios.split(".").reverse().join("."),

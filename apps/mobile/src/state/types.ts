@@ -115,7 +115,7 @@ export type TripMedia = {
 
 export type UserProfile = {
   fullName: string;
-  authMode: "google" | "phone" | "email" | "demo";
+  authMode: "google" | "apple" | "phone" | "email" | "demo";
   gender?: import("@tripsee/shared").Gender;
   phone?: string;
   homeCity?: string;

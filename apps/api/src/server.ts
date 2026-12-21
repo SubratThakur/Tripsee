@@ -1,5 +1,6 @@
+import { appleProvider } from "./apple.js";
 import { buildApp, listenBacklog } from "./app.js";
-import { gmailSender } from "./signup.js";
+import { verificationSender } from "./signup.js";
 import { connect } from "./db.js";
 
 const { db, pool } = connect();
@@ -7,7 +8,7 @@ const app = buildApp(db, true, {
   photon: process.env.PHOTON_URL,
   driving: process.env.OSRM_DRIVING_URL,
   walking: process.env.OSRM_WALKING_URL,
-}, gmailSender());
+}, verificationSender(), appleProvider());
 app.addHook("onClose", async () => pool.end());
 pool.on("error", () => app.log.error("Idle database connection failed"));
 

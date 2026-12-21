@@ -1,12 +1,13 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { OAuth2Client } from "google-auth-library";
 import { z } from "zod";
-import { googleLoginSchema, loginSchema, requestCodeSchema, verifiedRegisterSchema } from "@tripsee/shared";
+import { appleLoginSchema, deleteAccountSchema, googleLoginSchema, loginSchema, passwordResetSchema, requestCodeSchema, verifiedRegisterSchema } from "@tripsee/shared";
 import type { Db } from "./db.js";
 import { consumeCode, sendCode, type SignupMail } from "./signup.js";
-import { sessions, users } from "./schema.js";
+import type { AppleProvider } from "./apple.js";
+import { passwordResetCodes, sessions, signupCodes, users } from "./schema.js";
 
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
 const authLimit = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
@@ -18,6 +19,11 @@ function passwordKey(password: string, salt: string): Promise<Buffer> {
       else resolve(key);
     });
   });
+}
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  return `scrypt-v1:${salt}:${(await passwordKey(password, salt)).toString("hex")}`;
 }
 
 function digest(token: string) {
@@ -50,7 +56,7 @@ const identity = z.object({
 const unavailable = { error: { code: "EMAIL_UNAVAILABLE", message: "Verification email unavailable." } };
 const taken = { error: { code: "EMAIL_TAKEN", message: "Email already registered." } };
 
-export function authRoutes(app: FastifyInstance, db: Db, mail?: SignupMail) {
+export function authRoutes(app: FastifyInstance, db: Db, mail?: SignupMail, apple?: AppleProvider) {
   app.post("/v1/auth/register/code", authLimit, async (request, reply) => {
     const email = requestCodeSchema.parse(request.body).email.toLowerCase();
     if (!mail) return reply.code(503).send(unavailable);
@@ -67,11 +73,9 @@ export function authRoutes(app: FastifyInstance, db: Db, mail?: SignupMail) {
     if (!mail) return reply.code(503).send(unavailable);
     const result = await db.transaction(async (tx) => {
       if (!await consumeCode(tx, mail.key, email.toLowerCase(), code)) return "invalid";
-      const salt = randomBytes(16).toString("hex");
-      const key = await passwordKey(password, salt);
       const [account] = await tx.insert(users).values({
         email: email.toLowerCase(),
-        passwordHash: `scrypt-v1:${salt}:${key.toString("hex")}`,
+        passwordHash: await hashPassword(password),
         profile: { fullName, authMode: "email", gender, phone: phone.replace(/[ ()-]/g, "") },
       }).onConflictDoNothing({ target: users.email }).returning();
       return account && createSession(tx, account);
@@ -108,6 +112,53 @@ export function authRoutes(app: FastifyInstance, db: Db, mail?: SignupMail) {
     return result;
   });
 
+  app.post("/v1/auth/apple", authLimit, async (request, reply) => {
+    const { code, fullName } = appleLoginSchema.parse(request.body);
+    if (!apple) return reply.code(503).send({ error: { code: "APPLE_DISABLED", message: "Apple sign-in unavailable." } });
+    const identity = await apple.exchange(code).catch(() => undefined);
+    if (!identity) return reply.code(401).send({ error: { code: "APPLE_FAILED", message: "Apple sign-in could not be verified." } });
+    const result = await db.transaction(async tx => {
+      if (identity.email) {
+        await tx.insert(users).values({
+          appleSubject: identity.subject, email: identity.email,
+          profile: { fullName: fullName ?? "Traveler", authMode: "apple" },
+        }).onConflictDoNothing();
+      }
+      // Match only Apple's stable subject. Private relay addresses never link accounts.
+      const [account] = await tx.select().from(users).where(eq(users.appleSubject, identity.subject));
+      return account && createSession(tx, account);
+    });
+    if (!result) return reply.code(409).send({ error: { code: "LOGIN_CONFLICT", message: "Use the original sign-in method." } });
+    return result;
+  });
+
+  app.post("/v1/auth/password/reset/code", authLimit, async (request, reply) => {
+    const email = requestCodeSchema.parse(request.body).email.toLowerCase();
+    if (!mail) return reply.code(503).send(unavailable);
+    const [account] = await db.select({ password: users.passwordHash }).from(users).where(eq(users.email, email));
+    if (account?.password) {
+      const delivery = await sendCode(db, mail, email, "reset");
+      if (delivery === "failed") request.log.warn("Password recovery email delivery failed");
+    }
+    // Use the same response for missing accounts, social accounts and rejected deliveries.
+    return reply.code(204).send();
+  });
+
+  app.post("/v1/auth/password/reset", authLimit, async (request, reply) => {
+    const { email: enteredEmail, password, code } = passwordResetSchema.parse(request.body);
+    if (!mail) return reply.code(503).send(unavailable);
+    const email = enteredEmail.toLowerCase();
+    const reset = await db.transaction(async tx => {
+      const [account] = await tx.select().from(users).where(eq(users.email, email)).for("update");
+      if (!account?.passwordHash || !await consumeCode(tx, mail.key, email, code, "reset")) return false;
+      await tx.update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, account.id));
+      await tx.delete(sessions).where(eq(sessions.userId, account.id));
+      return true;
+    });
+    if (!reset) return reply.code(400).send({ error: { code: "INVALID_CODE", message: "Invalid or expired recovery code." } });
+    return reply.code(204).send();
+  });
+
   app.post("/v1/auth/login", authLimit, async (request, reply) => {
     const { email, password } = loginSchema.parse(request.body);
     const [account] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
@@ -117,7 +168,12 @@ export function authRoutes(app: FastifyInstance, db: Db, mail?: SignupMail) {
     if (!account || version !== "scrypt-v1" || !timingSafeEqual(key, Buffer.from(stored, "hex"))) {
       return reply.code(401).send({ error: { code: "LOGIN_FAILED", message: "Invalid email or password." } });
     }
-    return db.transaction((tx) => createSession(tx, account));
+    const result = await db.transaction(async tx => {
+      const [current] = await tx.select().from(users).where(eq(users.id, account.id)).for("update");
+      return current?.passwordHash === account.passwordHash ? createSession(tx, current) : undefined;
+    });
+    if (!result) return reply.code(401).send({ error: { code: "LOGIN_FAILED", message: "Invalid email or password." } });
+    return result;
   });
 }
 
@@ -134,4 +190,29 @@ export async function authenticate(db: Db, request: FastifyRequest) {
     eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())
   ));
   if (account) return { tokenHash, expiresAt: account.expiresAt, account: publicAccount(account) };
+}
+
+
+export async function deleteAccount(db: Db, apple: AppleProvider | undefined, userId: string, body: unknown, reply: FastifyReply) {
+  const { appleCode } = deleteAccountSchema.parse(body ?? {});
+  const [account] = await db.select().from(users).where(eq(users.id, userId));
+  if (!account) return reply.code(204).send();
+  if (account.appleSubject) {
+    if (!apple) return reply.code(503).send({ error: { code: "APPLE_DISABLED", message: "Apple verification unavailable." } });
+    const identity = appleCode && await apple.exchange(appleCode).catch(() => undefined);
+    if (!identity || identity.subject !== account.appleSubject) {
+      return reply.code(401).send({ error: { code: "APPLE_FAILED", message: "Confirm the Apple account connected to TripSee." } });
+    }
+    try {
+      await apple.revoke(identity.refreshToken);
+    } catch {
+      return reply.code(503).send({ error: { code: "APPLE_REVOCATION", message: "Could not revoke Apple access. Please try again." } });
+    }
+  }
+  await db.transaction(async tx => {
+    await tx.delete(users).where(eq(users.id, account.id));
+    await tx.delete(signupCodes).where(eq(signupCodes.email, account.email));
+    await tx.delete(passwordResetCodes).where(eq(passwordResetCodes.email, account.email));
+  });
+  return reply.code(204).send();
 }

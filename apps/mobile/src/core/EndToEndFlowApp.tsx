@@ -1,6 +1,7 @@
 import { MotionModal as Modal, useMotion } from "../theme/Motion";
 import { AccessPanel, SharingHub } from "./Sharing";
 import { GoogleLogin } from "./GoogleLogin";
+import { AppleLogin, appleCancelled, authorizeApple } from "./AppleLogin";
 import { sharingApi } from "../api/sharing";
 import { Disclosure, PanelButton, SheetHeader } from "./PanelControls";
 import { SharedTrip } from "./SharedTrip";
@@ -10,7 +11,7 @@ import { useStartup } from "../startup/useStartup";
 import { DestinationEditor } from "./DestinationEditor";
 import { LocationPicker } from "./LocationPicker";
 import { durationFields, emptyRoute, routeFields, routeLabel, setDestinationPin } from "./destinationFields";
-import { currency as tripCurrency, activityProgress, destinationsFor, itineraryLength, genderSchema, type Gender, phoneSchema, registerSchema, signupCodeSchema, loginSchema, profileSchema } from "@tripsee/shared";
+import { currency as tripCurrency, activityProgress, destinationsFor, itineraryLength, genderSchema, type Gender, phoneSchema, registerSchema, signupCodeSchema, loginSchema, passwordResetSchema, requestCodeSchema, profileSchema } from "@tripsee/shared";
 import { API_CONFIG } from "../api/config";
 import { ApiError } from "../api/client";
 import { AccountSession, tripsApi } from "../api/tripsApi";
@@ -35,7 +36,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as ImagePicker from "expo-image-picker";
-import { usePersistedAppState } from "../state/usePersistedAppState";
+import { removeStoredAccount, usePersistedAppState } from "../state/usePersistedAppState";
 import { Preferences, Trip, UserProfile } from "../state/types";
 import { colors, radius, shadow, spacing, typography } from "../theme/tokens";
 import { Brand, Landing, Landscape, Welcome } from "./Welcome";
@@ -104,11 +105,15 @@ export function EndToEndFlowApp() {
 
   const session = route.kind === "ready" ? route.session : undefined;
   return <TripApp offlineNotice={offlineNotice} key={session?.userId} session={session} introDone={introDone} invite={invite}
-    onConsumed={consumeInvite} onLogout={logout} />;
+    onConsumed={consumeInvite} onLogout={logout}
+    onAccountDeleted={session ? async () => {
+      await clearSaved();
+      await removeStoredAccount(session.userId);
+    } : undefined} />;
 }
 
-function TripApp({ offlineNotice, session, onLogout, invite, onConsumed, introDone }: {
-  offlineNotice: string; session?: AccountSession; onLogout: () => void; invite?: string; onConsumed: () => void; introDone: boolean;
+function TripApp({ offlineNotice, session, onLogout, onAccountDeleted, invite, onConsumed, introDone }: {
+  offlineNotice: string; session?: AccountSession; onLogout: () => void; onAccountDeleted?: () => Promise<void>; invite?: string; onConsumed: () => void; introDone: boolean;
 }) {
   const [sharing, setSharing] = useState<string>();
   const [sharedActive, setSharedActive] = useState(false);
@@ -245,6 +250,7 @@ function TripApp({ offlineNotice, session, onLogout, invite, onConsumed, introDo
           onSaveUser={actions.saveUser}
           onUpdatePreferences={actions.updatePreferences}
           onLogout={session ? onLogout : () => setScreen("login")}
+          onAccountDeleted={onAccountDeleted}
           onCreateTrip={() => setShowCreateTripModal(true)}
         />
       ) : null}
@@ -314,6 +320,8 @@ function GenderField({ value, choose }: { value?: Gender; choose: (gender: Gende
 function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
   initialCreate: boolean; invited: boolean; expired: boolean; onSuccess: (account: AccountSession) => Promise<void>;
 }) {
+  const [recovering, setRecovering] = useState(false);
+  const [notice, setNotice] = useState("");
   const [gender, setGender] = useState<Gender>();
   const [phone, setPhone] = useState("");
   const [creating, setCreating] = useState(initialCreate);
@@ -383,6 +391,14 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
     }
   }
 
+  if (recovering) return <PasswordRecovery initialEmail={email} onBack={(resetEmail) => {
+    if (resetEmail) {
+      setEmail(resetEmail);
+      setNotice("Password updated. Sign in with the new password.");
+    }
+    setRecovering(false);
+  }} />;
+
   if (verifying) return (
     <Welcome compact>
       <View style={styles.authCard}>
@@ -423,10 +439,15 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
           <Text style={styles.authCardSub}>Your phone number and gender are private.</Text>
         </>}
         <InputField key={creating ? "signup" : "login"} testID="auth-password" label="Password" secureTextEntry value={password} onChangeText={setPassword} placeholder={creating ? "12–128 characters" : "Enter your password"} />
+        {!!notice && !error && <Text accessibilityLiveRegion="polite" style={styles.authCardSub}>{notice}</Text>}
         {error ? <Text accessibilityRole="alert" style={styles.warning}>{error}</Text> : null}
         <Pressable testID="auth-submit" accessibilityRole="button" accessibilityState={{ busy, disabled: busy }} disabled={busy} style={({ pressed }) => [styles.primaryButton, (pressed || busy) && styles.pressed]} onPress={() => submit()}>
           {busy ? <ActivityIndicator color={colors.onImage} /> : <Text style={styles.primaryButtonText}>{creating ? "Send verification code" : "Sign in"}</Text>}
         </Pressable>
+        {!creating && <PanelButton id="auth-forgot" text="Forgot password?" disabled={busy} onPress={() => {
+          setNotice(""); setError(""); setPassword(""); setRecovering(true);
+        }} />}
+        <AppleLogin busy={busy} setBusy={setBusy} onSuccess={onSuccess} onError={setError} />
         <GoogleLogin busy={busy} setBusy={setBusy} onSuccess={onSuccess} onError={setError} />
         <Pressable testID="auth-switch" accessibilityRole="button" disabled={busy} style={({ pressed }) => [styles.authSwitch, pressed && styles.pressed]} onPress={() => {
           setCreating(!creating);
@@ -438,6 +459,66 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
       </View>
     </Welcome>
   );
+}
+
+function PasswordRecovery({ initialEmail, onBack }: {
+  initialEmail: string; onBack: (resetEmail?: string) => void;
+}) {
+  const [email, setEmail] = useState(initialEmail.trim());
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(send: boolean) {
+    if (busy) return;
+    setError("");
+    const address = email.trim();
+    if (!requestCodeSchema.safeParse({ email: address }).success) return setError("Enter a valid email address.");
+    if (!send && !passwordResetSchema.safeParse({ email: address, password, code }).success) {
+      return setError("Enter a six-digit code and a password with 12–128 characters.");
+    }
+    setBusy(true);
+    try {
+      if (send) {
+        await tripsApi.requestRecoveryCode(address);
+        setCode(""); setCodeSent(true);
+      } else {
+        await tripsApi.resetPassword(address, password, code);
+        onBack(address);
+      }
+    } catch (cause) {
+      const status = cause instanceof ApiError ? cause.status : 0;
+      setError(status === 400 ? "That code is incorrect or expired." : status === 429
+        ? "Too many attempts. Please wait and try again." : "Password recovery is temporarily unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Welcome compact>
+    <View style={styles.authCard}>
+      <Text accessibilityRole="header" style={styles.authCardTitle}>Reset password</Text>
+      {codeSent ? <>
+        <Text style={styles.authCardSub}>If {email} uses a TripSee password, a code will arrive by email. It expires in 10 minutes.</Text>
+        <TextInput
+          testID="recovery-code" accessibilityLabel="Six-digit recovery code" textContentType="oneTimeCode"
+          keyboardType="number-pad" maxLength={6} placeholder="000000" placeholderTextColor={colors.textTertiary}
+          editable={!busy} value={code} onChangeText={value => setCode(value.replace(/[^0-9]/g, ""))}
+          style={styles.signupCode} />
+        <InputField testID="recovery-password" label="New password" value={password} onChangeText={setPassword}
+          placeholder="12–128 characters" secureTextEntry />
+      </> : <InputField testID="recovery-email" label="Email" value={email} onChangeText={setEmail}
+        placeholder="alex@example.com" keyboardType="email-address" />}
+      {!!error && <Text accessibilityRole="alert" style={styles.warning}>{error}</Text>}
+      <PanelButton id="recovery-submit" primary disabled={busy}
+        text={busy ? "Please wait…" : codeSent ? "Update password" : "Send recovery code"}
+        onPress={() => void submit(!codeSent)} />
+      {codeSent && <PanelButton id="recovery-resend" disabled={busy} text="Request a new code" onPress={() => void submit(true)} />}
+      <PanelButton id="recovery-back" disabled={busy} text="Back to sign in" onPress={() => onBack()} />
+    </View>
+  </Welcome>;
 }
 
 function LoginScreen({ initialName, onSubmit }: {
@@ -1133,6 +1214,7 @@ function ProfileScreen({
   onSaveUser,
   onUpdatePreferences,
   onLogout,
+  onAccountDeleted,
   onCreateTrip,
 }: {
   user: UserProfile;
@@ -1143,8 +1225,32 @@ function ProfileScreen({
   onSaveUser: (user: UserProfile) => void;
   onUpdatePreferences: (patch: Partial<Preferences>) => void;
   onLogout: () => void;
+  onAccountDeleted?: () => Promise<void>;
   onCreateTrip: () => void;
 }) {
+  const [deleting, setDeleting] = useState(false);
+
+  async function deleteAccount() {
+    if (!onAccountDeleted || deleting) return;
+    setDeleting(true);
+    try {
+      const appleCode = user.authMode === "apple" ? (await authorizeApple()).code : undefined;
+      await tripsApi.deleteAccount(appleCode);
+      await onAccountDeleted();
+    } catch (error) {
+      if (!appleCancelled(error)) Alert.alert("Couldn’t finish account deletion", "Please try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function confirmDeletion() {
+    Alert.alert("Delete your TripSee account?", "Your account and the trips you own will be permanently deleted. Other people will lose access to those trips.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete account", style: "destructive", onPress: () => void deleteAccount() },
+    ]);
+  }
+
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<"created" | "liked">("created");
   const [fullName, setFullName] = useState(user.fullName);
@@ -1234,7 +1340,7 @@ function ProfileScreen({
               <View style={styles.profileBadgeRow}>
                 <View style={styles.authBadge}>
                   <Text style={styles.authBadgeText}>
-                    {user.authMode === "google" ? "Google account" : user.authMode === "email" ? "Email account" : "On-device demo"}
+                    {user.authMode === "google" ? "Google account" : user.authMode === "email" ? "Email account" : user.authMode === "apple" ? "Apple account" : "On-device demo"}
                   </Text>
                 </View>
                 {user.homeCity ? <Text style={styles.profileCity}>{user.homeCity}</Text> : null}
@@ -1303,7 +1409,9 @@ function ProfileScreen({
 
         </View>}
 
-        <Pressable accessibilityRole="button" testID="logout" style={styles.logoutBtn} onPress={onLogout}>
+        {onAccountDeleted && <PanelButton id="delete-account" text={deleting ? "Deleting account…" : "Delete account"}
+          disabled={deleting} danger onPress={confirmDeletion} />}
+        <Pressable accessibilityRole="button" testID="logout" disabled={deleting} style={styles.logoutBtn} onPress={onLogout}>
           <Text style={styles.logoutText}>{API_CONFIG.enabled ? "Log out" : "Leave demo"}</Text>
         </Pressable>
       </ScrollView>
@@ -1540,7 +1648,7 @@ function InputField({
           testID={testID}
           accessibilityLabel={label}
           autoComplete={testID === "auth-email" ? "email" : testID === "auth-phone" ? "tel" :
-            testID === "auth-name" ? "name" : undefined}
+            testID === "auth-name" ? "name" : testID === "recovery-password" ? "new-password" : undefined}
           secureTextEntry={secureTextEntry && !revealed}
           autoCapitalize={secureTextEntry || keyboardType === "email-address" ? "none" : testID === "auth-name" ? "words" : "sentences"}
           autoCorrect={secureTextEntry || keyboardType === "email-address" ? false : undefined}

@@ -1,5 +1,6 @@
 import { tripsApi } from "../../mobile/src/api/tripsApi";
 import type { Gender } from "@tripsee/shared";
+import type { AppleProvider } from "../src/apple.js";
 import type { Providers } from "../src/routes.js";
 import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
@@ -11,7 +12,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import EmbeddedPostgres from "embedded-postgres";
 import { buildApp } from "../src/app.js";
 import { connect } from "../src/db.js";
-export async function startFixture(providers: Providers = {}) {
+export async function startFixture(providers: Providers = {}, apple?: AppleProvider) {
   const probe = createServer();
   await new Promise<void>((resolve, reject) => {
     probe.once("error", reject).listen(0, "127.0.0.1", resolve);
@@ -36,7 +37,7 @@ export async function startFixture(providers: Providers = {}) {
   });
   const mailbox = new Map<string, string>();
   const mail = { key: randomBytes(32), send: async (email: string, code: string) => { mailbox.set(email, code); } };
-  const app = buildApp(db, false, providers, mail);
+  const app = buildApp(db, false, providers, mail, apple);
   async function requestCode(email: string) {
     const response = await app.inject({ method: "POST", url: "/v1/auth/register/code", payload: { email } });
     if (response.statusCode !== 204) throw new Error("Failed test delivery: " + response.statusCode);

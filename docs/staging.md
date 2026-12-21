@@ -6,7 +6,7 @@ CI runs on pushes to main and on pull requests. It checks types, tests, Expo bun
 
 Render is the prepared hosting option. In a personal Render workspace, connect the TripSee GitHub repository and deploy the root `render.yaml` as a Blueprint. The staging API receives its database URL from Render. PostgreSQL is restricted to private connections. The API applies migrations on startup and checks database connectivity at `/health`.
 
-The free instance can sleep, and the free database expires after 30 days. Use disposable staging data. Render's free web service blocks Gmail SMTP, so live signup needs a mail provider with an HTTPS API or a host that permits SMTP. With email setup absent, configure staging Google OAuth for signed-in device testing.
+The free instance can sleep, and the free database expires after 30 days. Use disposable staging data. Render's free web service blocks Gmail SMTP. To enable live signup and password recovery, set `TRIPSEE_RESEND_API_KEY` and `TRIPSEE_EMAIL_FROM` in the Render service environment. Set `TRIPSEE_OTP_KEY` to a stable 64-character hex secret generated with `openssl rand -hex 32`. Keep the key between deployments. Resend's `onboarding@resend.dev` sender delivers only to the Resend account's email. Use a verified sending domain for other recipients.
 
 ## EAS build profiles
 
@@ -21,6 +21,12 @@ Link `apps/mobile` to your personal Expo project before building. Create the fol
 | production | production | com.tripsee.mobile | tripsee |
 
 Run `eas build --profile staging --platform ios` from `apps/mobile` for an internal build or use `--profile production` for a store build. The two native app IDs allow side-by-side installations. Release builds require an HTTPS API URL.
+
+### Sign in with Apple
+
+Use an enrolled Apple Developer team to register the staging App ID with Sign in with Apple. Create a key for the app and set `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` and `APPLE_CLIENT_ID=com.tripsee.mobile.staging` on the staging API. The private key stays on the server. Set `EXPO_PUBLIC_APPLE_SIGN_IN=1` in the Expo preview environment and rebuild to include the capability and Apple button. Use the production App ID and its own configured credentials for production. Verify live Apple sign-in and token revocation on a signed native build with a test Apple account.
+
+Use disposable accounts to verify account deletion. It removes owned trips, memberships, and sessions. Apple accounts must confirm their Apple identity again before TripSee revokes their Apple access. A successful password reset invalidates all existing TripSee sessions. Verify that the prior password fails and the new password works.
 
 ## Verify the hosted API
 

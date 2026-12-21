@@ -71,6 +71,13 @@
       "when": 1797848287797,
       "tag": "0009_itinerary_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797848287798,
+      "tag": "0010_account_lifecycle",
+      "breakpoints": true
     }
   ]
 }

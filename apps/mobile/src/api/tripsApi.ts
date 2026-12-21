@@ -55,6 +55,14 @@ export const tripsApi = {
   /* ---------- Auth ---------- */
   google: (idToken: string) =>
     apiFetch<unknown>("/auth/google", { method: "POST", body: { idToken } }).then(value => session.parse(value)),
+  apple: (body: { code: string; fullName?: string }) =>
+    apiFetch<unknown>("/auth/apple", { method: "POST", body }).then(value => session.parse(value)),
+  requestRecoveryCode: (email: string) =>
+    apiFetch<void>("/auth/password/reset/code", { method: "POST", body: { email } }),
+  resetPassword: (email: string, password: string, code: string) =>
+    apiFetch<void>("/auth/password/reset", { method: "POST", body: { email, password, code } }),
+  deleteAccount: (appleCode?: string) =>
+    apiFetch<void>("/me", { method: "DELETE", body: { appleCode } }),
   requestSignupCode: (email: string) =>
     apiFetch<void>("/auth/register/code", { method: "POST", body: { email } }),
   register: (email: string, password: string, fullName: string, gender: import("@tripsee/shared").Gender, phone: string, code: string) =>

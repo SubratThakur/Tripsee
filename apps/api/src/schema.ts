@@ -7,6 +7,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash"),
   googleSubject: text("google_subject").unique(),
+  appleSubject: text("apple_subject").unique(),
   profile: jsonb("profile").$type<UserProfile>().notNull(),
   profileUpdatedAt: timestamp("profile_updated_at", { withTimezone: true }),
   preferences: jsonb("preferences").$type<Preferences>().notNull().default({
@@ -16,7 +17,7 @@ export const users = pgTable("users", {
   }),
   preferencesUpdatedAt: timestamp("preferences_updated_at", { withTimezone: true }),
 }, (table) => [
-  check("user_login_method", sql`(${table.passwordHash} IS NOT NULL) <> (${table.googleSubject} IS NOT NULL)`),
+  check("user_login_method", sql`num_nonnulls(${table.passwordHash}, ${table.googleSubject}, ${table.appleSubject}) = 1`),
   check("email_normalized", sql`${table.email} = lower(trim(${table.email}))`),
 ]);
 
@@ -180,7 +181,7 @@ export const pollBallots = pgTable("poll_ballots", {
 ]);
 
 // Pending verification is deliberately separate from users and sessions.
-export const signupCodes = pgTable("signup_codes", {
+const codeFields = () => ({
   email: text("email").primaryKey(),
   digest: text("digest").notNull(),
   attempts: integer("attempts").notNull().default(0),
@@ -188,4 +189,6 @@ export const signupCodes = pgTable("signup_codes", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
   sends: integer("sends").notNull().default(1),
-}, table => [index("signup_window_idx").on(table.windowStart)]);
+});
+export const signupCodes = pgTable("signup_codes", codeFields(), table => [index("signup_window_idx").on(table.windowStart)]);
+export const passwordResetCodes = pgTable("password_reset_codes", codeFields(), table => [index("password_reset_codes_window_start_idx").on(table.windowStart)]);
