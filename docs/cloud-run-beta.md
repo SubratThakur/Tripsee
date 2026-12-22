@@ -37,7 +37,7 @@ The script uploads only the API image inputs. It applies migrations with a one-o
 
 On the published beta, create disposable accounts with two email addresses you control. Check that both real email codes arrive. Create a private trip in the first account, wait for sync, sign out and sign in to verify persistence, and open a single-use traveler link in the second account. Confirm the trip appears under Shared with you, can be edited while unlocked, and the consumed link cannot be used again. Delete the disposable accounts after testing.
 
-The browser beta keeps authenticated trip data and credentials in memory during the session. Reloading requires signing in again. Complete sync before closing the page. A signed-out visit still supports opening a fresh invitation link. Native encrypted offline storage is separate.
+The browser beta keeps authenticated trip data in memory and saves the session credential in tab-scoped storage for reloads. The API revalidates that credential before restoring the trip list. Safari and the installed Home Screen app require separate sign-ins. Complete sync before closing the page. A signed-out visit still supports opening a fresh invitation link. Native encrypted offline storage is separate.
 
 Once the API is ready, repeat the [web beta export and publish process](web-beta.md) with `EXPO_PUBLIC_API_URL` set to the HTTPS Cloud Run service URL ending in `/v1`. Check the configured URL and successful preflight on the deployed site before inviting testers.
 

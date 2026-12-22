@@ -598,11 +598,6 @@ function TripsFeedScreen({
       <View style={styles.feedHeaderBar}
         testID={API_CONFIG.enabled && !warning && !pendingSync && !autoRefreshing ? "changes-saved" : undefined}>
         <Brand compact />
-        {API_CONFIG.enabled && Platform.OS === "web" && <Pressable testID="refresh-trips"
-          accessibilityRole="button" accessibilityLabel="Refresh trips" disabled={pull.refreshing}
-          accessibilityState={{ busy: pull.refreshing }} style={styles.iconButton} onPress={pull.refresh}>
-          <Ionicons name="refresh" size={22} color={colors.textSecondary} />
-        </Pressable>}
         <Pressable testID="open-profile" accessibilityRole="button" accessibilityLabel="Open profile"
           style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]} onPress={onOpenProfile}>
           <Avatar name={currentUser} size={40} />
@@ -626,6 +621,13 @@ function TripsFeedScreen({
         ]}
         showsVerticalScrollIndicator={false}
         {...pull.scrollProps}
+        ListFooterComponent={API_CONFIG.enabled && Platform.OS === "web" ? (
+          <Pressable testID="refresh-trips" accessibilityRole="button" accessibilityLabel="Refresh trips"
+            accessibilityState={{ busy: pull.refreshing, disabled: pull.refreshing }} disabled={pull.refreshing}
+            style={[styles.iconButton, { alignSelf: "center", paddingHorizontal: spacing.lg }]} onPress={pull.refresh}>
+            <Text style={styles.refreshLink}>{pull.refreshing ? "Refreshing…" : "Refresh trips"}</Text>
+          </Pressable>
+        ) : undefined}
         ListHeaderComponent={
           <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
             {!API_CONFIG.enabled && <Text accessibilityRole="header" style={styles.feedTitle}>Explore trips</Text>}
@@ -1889,6 +1891,7 @@ const styles = StyleSheet.create({
   feedTitle: { color: colors.textPrimary, fontSize: typography.display, fontWeight: "800", letterSpacing: -0.8 },
   syncRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   feedSubtitle: { color: colors.textSecondary, fontSize: typography.caption, flex: 1 },
+  refreshLink: { color: colors.textSecondary, fontSize: typography.caption },
   emptyCard: { padding: spacing.lg, alignItems: "center", gap: spacing.sm },
   emptyScene: { marginHorizontal: -spacing.lg, alignItems: "center" },
   firstTripCopy: { width: "100%", maxWidth: 460, alignSelf: "center", padding: spacing.sm, gap: spacing.md },

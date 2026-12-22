@@ -10,12 +10,19 @@ type InstallNavigator = Navigator & {
   getInstalledRelatedApps?: () => Promise<{ platform: string }[]>;
 };
 
-function browserInstructions() {
+function isAppleMobile() {
   const { userAgent, maxTouchPoints } = navigator;
-  if (/iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) {
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+
+function browserInstructions() {
+  const { userAgent } = navigator;
+  if (isAppleMobile()) {
     return "In Safari, tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.";
   }
-  if (/Android/.test(userAgent)) return "Open your browser menu and choose Install app or Add to Home screen.";
+  if (/Android/.test(userAgent)) {
+    return "In Chrome, tap the three-dot menu → Install and create shortcut → Install. Other browsers may call this Install app or Add to Home screen.";
+  }
   if (/Macintosh.*Version\/.*Safari/.test(userAgent)) return "In Safari, choose File → Add to Dock, then click Add.";
   return "Look for the install icon in the address bar or choose Install TripSee from your browser menu if available.";
 }
@@ -25,6 +32,8 @@ export function WebInstall({ children }: PropsWithChildren) {
   const [dismissed, setDismissed] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
   const prompt = useRef<InstallPrompt | undefined>(undefined);
+  const android = available && /Android/.test(navigator.userAgent);
+  const appleMobile = available && isAppleMobile();
 
   useEffect(() => {
     const browser = navigator as InstallNavigator;
@@ -87,8 +96,10 @@ export function WebInstall({ children }: PropsWithChildren) {
           <Ionicons name="close" size={21} color={colors.textSecondary} />
         </Pressable>
       </View>
-      {showInstructions && <Text testID="tripsee-install-instructions" accessibilityLiveRegion="polite"
-        style={styles.instructions}>{browserInstructions()}</Text>}
+      {showInstructions ? <Text testID="tripsee-install-instructions" accessibilityLiveRegion="polite"
+        style={styles.instructions}>{browserInstructions()}</Text> : appleMobile ?
+        <Text testID="tripsee-install-ios-hint" style={styles.instructions}>Safari · Share → Add to Home Screen</Text> : android &&
+        <Text testID="tripsee-install-android-hint" style={styles.instructions}>Android Chrome · Menu → Install and create shortcut</Text>}
     </SafeAreaView>}
     <View style={styles.root}>{children}</View>
   </View>;

@@ -52,7 +52,7 @@ cloud run deploy tripsee-beta-api --region "$region" --image "$image" \
   --service-account "$service_account" --allow-unauthenticated \
   --min 0 --max 1 --concurrency 20 --cpu 1 --memory 512Mi --timeout 30s --cpu-throttling --no-cpu-boost \
   --command node --args=--import,tsx,src/server.ts \
-  --set-env-vars "^|^HOST=0.0.0.0|NODE_ENV=production|TRIPSEE_RUNTIME=production|TRIPSEE_WEB_ORIGIN=$web_origins|TRIPSEE_MAIL_PROVIDER=gmail|TRIPSEE_GMAIL_USER=$TRIPSEE_GMAIL_USER" \
+  --update-env-vars "^|^HOST=0.0.0.0|NODE_ENV=production|TRIPSEE_RUNTIME=production|TRIPSEE_WEB_ORIGIN=$web_origins|TRIPSEE_MAIL_PROVIDER=gmail|TRIPSEE_GMAIL_USER=$TRIPSEE_GMAIL_USER" \
   --set-secrets "DATABASE_URL=tripsee-neon-pooled:latest,TRIPSEE_OTP_KEY=tripsee-otp-key:latest,TRIPSEE_GMAIL_APP_PASSWORD=tripsee-gmail-app-password:latest"
 
 api=$(cloud run services describe tripsee-beta-api --region "$region" --format='value(status.url)')

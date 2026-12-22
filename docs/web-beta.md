@@ -2,7 +2,11 @@
 
 Open the [TripSee web beta](https://gettripsee.github.io/) in Safari and tap **Install TripSee** for instructions. Open the Share menu, choose **Add to Home Screen**, enable **Open as Web App** if shown, then tap **Add**. The icon opens the beta from the Home Screen. If you installed the earlier beta, add the new address from Safari to switch your Home Screen shortcut. [Apple’s instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
 
-The public beta uses the Cloud Run API. Create an account with an email code, then plan and share trips. The route view shows a diagram and a stop list. Edits save automatically. Open or return to a trip to fetch changes, or pull down or use the refresh button to update it. Reloading requires signing in again because the browser beta keeps credentials in memory.
+On Android, open the beta in Chrome and tap **Install TripSee**. If Chrome doesn't open an install prompt, use its three-dot menu and choose **Install and create shortcut → Install**. [Google’s instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
+
+The public beta uses the Cloud Run API. Open it on a supported phone or tablet. Desktop browsers show an introduction and a link you can copy to your device. Create an account with an email code or [sign in with Google](google-sign-in.md#enable-the-mobile-web-beta). Edits save automatically. Open or return to a trip to fetch changes, pull down, or choose **Refresh trips** at the end of the trip list.
+
+TripSee restores your sign-in when you reload the same browser tab. Safari and an installed Home Screen app use separate storage, so sign in separately the first time you open the Home Screen app.
 
 ## Build and publish
 
@@ -18,6 +22,6 @@ env -u EXPO_PUBLIC_TRIPSEE_VARIANT -u TRIPSEE_WEB_BASE_PATH \
 touch /tmp/tripsee-pages-dist/.nojekyll
 ```
 
-Publish the contents to the root of `main` in the Pages repository and confirm the HTTPS homepage, manifest, icon and bundle all load. Check Safari on an iPhone before sharing a changed build. Expo inlines public variables. Keep account credentials and server secrets out of the export.
+Set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in the export environment to include Google sign-in. It must match `GOOGLE_WEB_CLIENT_ID` on the Cloud Run service. Publish the contents to the root of `main` in the Pages repository and confirm the HTTPS homepage, manifest, icon and bundle all load. Check Safari on an iPhone before sharing a changed build. Expo inlines public variables. Keep account credentials and server secrets out of the export.
 
 For a local-only demo, omit the API URL assignment and use `env -u EXPO_PUBLIC_API_URL` to clear any inherited API URL. See the [Cloud Run beta guide](cloud-run-beta.md) for backend deployment, migrations, email and alerting.

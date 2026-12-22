@@ -1,12 +1,10 @@
 # Set up Google sign-in for TripSee
 
-If the root `.env` already contains `GOOGLE_WEB_CLIENT_ID` and
-`apps/mobile/.env.local` has both Google IDs, skip to [Run a native build](#run-a-native-build).
-Keep the existing IDs when adding the database password or API URL.
+For the public web beta, start with [Enable the mobile web beta](#enable-the-mobile-web-beta).
+For local native development, if `.env` and `apps/mobile/.env.local` already contain the required Google IDs, skip to [Run a native build](#run-a-native-build).
 
 Use a private browser window and sign in with your **personal Gmail account**.
-The app needs three OAuth clients in one Google Cloud project. The API needs
-only the public Web client ID. Never paste a client secret into TripSee or chat.
+A native build uses a Web client for ID tokens and a platform client for each native platform you build. The mobile web beta needs only a Web client. Never paste a client secret into TripSee or chat.
 
 ## 1. Create a personal project
 
@@ -29,7 +27,7 @@ If you own a different registered identifier, set `TRIPSEE_APP_ID` in
 
 | Client type | Enter in Google Cloud | Save for the next step |
 | --- | --- | --- |
-| Web application | Name it TripSee API. Leave origins and redirect URIs empty for the native ID token flow. | Web client ID |
+| Web application | For the mobile web beta, add `https://gettripsee.github.io` to Authorized JavaScript origins. The popup flow uses no redirect URI. Native-only clients can leave the origins empty. | Web client ID |
 | iOS | Bundle ID `com.tripsee.mobile` | iOS client ID |
 | Android | Package `com.tripsee.mobile` and the signing certificate SHA-1 below | Google matches the package and certificate automatically |
 
@@ -54,6 +52,10 @@ This updates the ignored root `.env` for Compose and local API development and
 `apps/mobile/.env.local` for Expo. The iOS URL scheme is generated automatically.
 For deployed APIs, set `GOOGLE_WEB_CLIENT_ID` in the server environment.
 Use HTTPS for deployed endpoints.
+
+## Enable the mobile web beta
+
+Set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` for the web export and set `GOOGLE_WEB_CLIENT_ID` to the same public ID in Cloud Run. Use a personal OAuth project. Open the beta in Safari on iPhone or iPad, or in Chrome on Android, and choose **Sign in → Sign in with Google**. If the consent screen is in Testing, use a Google account listed as a test user. See [Google’s web sign-in setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
 
 ## Run a native build
 
