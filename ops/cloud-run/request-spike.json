@@ -1,0 +1,24 @@
+{
+  "displayName": "TripSee API request spike",
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "TripSee received more than 300 HTTP requests in one minute. Check request codes, instance count, and Neon compute usage in the personal TripSee project. The policy counts requests across all revisions of the beta service."
+  },
+  "enabled": true,
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "More than 300 HTTP requests in one minute",
+      "conditionThreshold": {
+        "filter": "resource.type = \"cloud_run_revision\" AND resource.labels.service_name = \"tripsee-beta-api\" AND metric.type = \"run.googleapis.com/request_count\"",
+        "aggregations": [
+          { "alignmentPeriod": "60s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM" }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 300,
+        "duration": "0s",
+        "trigger": { "count": 1 }
+      }
+    }
+  ]
+}

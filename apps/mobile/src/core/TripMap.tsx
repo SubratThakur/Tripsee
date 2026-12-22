@@ -2,8 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMotion } from "../theme/Motion";
 import { statusLabel } from "../state/itinerary";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import MapView, { Marker, Polyline, type Region } from "react-native-maps";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import MapView, { Marker, Polyline, type Region } from "./MapSurface";
 import { coordinates, destinationsFor, estimateRoute, itineraryLength, type Coordinates, type RouteResult } from "@tripsee/shared";
 import { API_CONFIG } from "../api/config";
 import { requestRoute } from "../api/places";
@@ -145,10 +145,11 @@ type PlannerProps = {
   onAdd: (pin: PickedLocation, day: number, destinationId?: string) => void;
   activityMenu?: string;
   onActivityMenu: (id: string) => void;
+  refreshProps?: React.ComponentProps<typeof ScrollView>;
   renderActivityActions: (item: TripActivity) => React.ReactNode;
 };
 
-export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onTrack, onAdd, activityMenu, onActivityMenu, renderActivityActions }: PlannerProps) {
+export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onTrack, onAdd, activityMenu, onActivityMenu, renderActivityActions, refreshProps }: PlannerProps) {
   const [picker, setPicker] = useState(false);
   const [draft, setDraft] = useState<PickedLocation>();
   const [activityDay, setActivityDay] = useState(1);
@@ -214,8 +215,9 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
         <Ionicons name="search" size={23} color={colors.textPrimary} />
       </Pressable>}
     </View>
-    <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: bottomPadding }]}>
-      {canEdit && !draft && !pins.length && <Text style={styles.hint}>Find a place or hold the map to drop a pin.</Text>}
+    <ScrollView {...refreshProps} ref={list} style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: bottomPadding }]}>
+      {canEdit && !draft && !pins.length && <Text style={styles.hint}>{Platform.OS === "web"
+        ? "Search for a place to add it to the route." : "Find a place or hold the map to drop a pin."}</Text>}
       {canEdit && draft && <View style={styles.card} testID="route-place-result">
         <Text accessibilityRole="header" style={styles.title}>{draft.short ?? draft.label}</Text>
         {draft.short && draft.short !== draft.label && <Text style={styles.hint}>{draft.label}</Text>}

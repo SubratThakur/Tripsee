@@ -12,6 +12,7 @@
   },
   "type": "module",
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^10.3.0",
     "@tripsee/shared": "workspace:*",
     "drizzle-orm": "^0.45.0",

@@ -1,5 +1,6 @@
+import { Alert } from "../components/Alert";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, Linking } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Network from "expo-network";
 import { API_CONFIG, setAuthToken } from "../api/config";
@@ -9,7 +10,7 @@ import { useOfflineSync } from "../offline/useOfflineSync";
 import { checkStartup, type StartupResult } from "./checkStartup";
 import { forgetSession, rememberSession } from "./sessionStore";
 
-const STARTUP_TIMEOUT_MS = 6000;
+const STARTUP_TIMEOUT_MS = Platform.OS === "web" ? 20000 : 6000;
 const welcomeKey = "tripsee:welcome-seen";
 const reachable = (state: Network.NetworkState) => state.isInternetReachable ?? state.isConnected;
 
@@ -32,6 +33,12 @@ export function useStartup() {
       const token = url && parseInviteToken(url);
       if (token) setInvite(token);
     };
+    if (Platform.OS === "web") {
+      const readInvite = () => receive(window.location.href);
+      readInvite();
+      window.addEventListener("hashchange", readInvite);
+      return () => window.removeEventListener("hashchange", readInvite);
+    }
     const listener = Linking.addEventListener("url", ({ url }) => {
       pending = false;
       receive(url);
@@ -121,5 +128,12 @@ export function useStartup() {
     }
   }
 
-  return { route, offlineNotice, register, invite, consumeInvite: () => setInvite(undefined), choose, signIn, logout, retry, clearSaved };
+  function consumeInvite() {
+    if (Platform.OS === "web" && parseInviteToken(window.location.href)) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
+    setInvite(undefined);
+  }
+
+  return { route, offlineNotice, register, invite, consumeInvite, choose, signIn, logout, retry, clearSaved };
 }

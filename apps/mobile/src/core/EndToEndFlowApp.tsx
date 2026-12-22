@@ -1,3 +1,5 @@
+import { usePullRefresh } from "../components/usePullRefresh";
+import { Alert } from "../components/Alert";
 import { MotionModal as Modal, useMotion } from "../theme/Motion";
 import { AccessPanel, SharingHub } from "./Sharing";
 import { GoogleLogin } from "./GoogleLogin";
@@ -19,7 +21,6 @@ import { AccountSession, tripsApi } from "../api/tripsApi";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   ImageBackground,
@@ -27,7 +28,6 @@ import {
   LayoutAnimation,
   Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -143,8 +143,7 @@ function TripApp({ offlineNotice, session, onLogout, onAccountDeleted, invite, o
       if (active) setPendingInvites(inbox.invitations.length);
     }).catch(() => {});
     update();
-    const timer = setInterval(update, 60000);
-    return () => { active = false; clearInterval(timer); };
+    return () => { active = false; };
   }, [session, showingAlerts]);
 
   const sync = useSyncEngine({ state, actions });
@@ -161,13 +160,13 @@ function TripApp({ offlineNotice, session, onLogout, onAccountDeleted, invite, o
   );
   const unreadCount = countUnread(notifications, state.notificationsSeenAt);
 
-  // Flush the local write-behind queue (and pull) whenever the user
-  // moves between screens, per the batched-sync strategy.
+  // Refresh on navigation. Outbox changes save independently.
   const syncNow = sync.syncNow;
+  const signedIn = !!state.user;
   useEffect(() => {
-    if (!state.user) return;
-    syncNow("screen-change", { pull: true });
-  }, [screen, selectedTripId, state.user, state.trips.length, syncNow]);
+    if (!isHydrated || !signedIn || sharing) return;
+    syncNow("screen-change");
+  }, [screen, selectedTripId, isHydrated, signedIn, sharing, syncNow]);
 
   function openTrip(tripId: string, origin: AppScreen) {
     setSelectedTripId(tripId);
@@ -265,6 +264,7 @@ function TripApp({ offlineNotice, session, onLogout, onAccountDeleted, invite, o
           actions={actions}
           pendingChanges={state.outbox.some(item => item.entity === "trip" && item.entityId === selectedTrip.id)}
           onSync={() => syncNow("manual")}
+          onRefresh={session ? sync.refresh : undefined}
           onBack={() => setScreen(detailsOrigin)}
         />
       ) : null}
@@ -529,7 +529,9 @@ function LoginScreen({ initialName, onSubmit }: {
   const [fullName, setFullName] = useState(initialName ?? "");
   return (
     <Welcome>
-      <Text style={styles.demoHint}>Demo mode · Trips stay on this device.</Text>
+      <Text style={styles.demoHint}>{Platform.OS === "web"
+        ? "Web beta · Try sample trips and keep your edits in this browser."
+        : "Demo mode · Trips stay on this device."}</Text>
       <InputField label="Your name (optional)" value={fullName} onChangeText={setFullName} placeholder="Traveler" />
       <PrimaryButton label="Explore demo trips" onPress={() =>
         onSubmit({ fullName: fullName.trim() || "Traveler", authMode: "demo" })} />
@@ -569,7 +571,7 @@ function TripsFeedScreen({
   onOpenProfile: () => void;
 }) {
   const { query, category: activeCategory } = filters;
-  const [refreshing, setRefreshing] = useState(false);
+  const pull = usePullRefresh(API_CONFIG.enabled ? onRefresh : undefined, autoRefreshing);
   const [showFilters, setShowFilters] = useState(false);
   const filtering = !!query.trim() || activeCategory !== "all";
   function clearFilters() {
@@ -591,20 +593,16 @@ function TripsFeedScreen({
     });
   }, [trips, activeCategory, query]);
 
-  async function handleRefresh() {
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
   return (
     <SafeAreaView style={styles.screenSafe} edges={["top", "left", "right"]}>
       <View style={styles.feedHeaderBar}
         testID={API_CONFIG.enabled && !warning && !pendingSync && !autoRefreshing ? "changes-saved" : undefined}>
         <Brand compact />
+        {API_CONFIG.enabled && Platform.OS === "web" && <Pressable testID="refresh-trips"
+          accessibilityRole="button" accessibilityLabel="Refresh trips" disabled={pull.refreshing}
+          accessibilityState={{ busy: pull.refreshing }} style={styles.iconButton} onPress={pull.refresh}>
+          <Ionicons name="refresh" size={22} color={colors.textSecondary} />
+        </Pressable>}
         <Pressable testID="open-profile" accessibilityRole="button" accessibilityLabel="Open profile"
           style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]} onPress={onOpenProfile}>
           <Avatar name={currentUser} size={40} />
@@ -627,13 +625,7 @@ function TripsFeedScreen({
           { paddingBottom: spacing.xl },
         ]}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing || autoRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.textSecondary}
-          />
-        }
+        {...pull.scrollProps}
         ListHeaderComponent={
           <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
             {!API_CONFIG.enabled && <Text accessibilityRole="header" style={styles.feedTitle}>Explore trips</Text>}
@@ -805,6 +797,7 @@ function TripDetailsScreen({
   actions,
   pendingChanges,
   onSync,
+  onRefresh,
   onBack,
 }: {
   currentUserId?: string;
@@ -813,6 +806,7 @@ function TripDetailsScreen({
   actions: ReturnType<typeof usePersistedAppState>["actions"];
   pendingChanges: boolean;
   onSync: () => void;
+  onRefresh?: () => Promise<void>;
   onBack: () => void;
 }) {
   const [lockResult, setLockResult] = useState<{ locked: boolean; revision: number }>();
@@ -836,6 +830,13 @@ function TripDetailsScreen({
   const canManage = API_CONFIG.enabled || myRole === "admin";
   const motion = useMotion();
   const isPlanOrMap = cat === "itinerary" || cat === "map";
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  async function refreshTrip() {
+    if (!onRefresh) return;
+    setRefreshVersion(version => version + 1);
+    await onRefresh();
+  }
+  const pull = usePullRefresh(onRefresh ? refreshTrip : undefined);
 
   async function toggleLock() {
     if (!trip.shareId || lockBusy) return;
@@ -866,6 +867,11 @@ function TripDetailsScreen({
 
   const actionButtons = (
     <View style={styles.heroActionsRight}>
+      {onRefresh && Platform.OS === "web" && <Pressable testID="refresh-trip"
+        accessibilityRole="button" accessibilityLabel="Refresh trip" disabled={pull.refreshing}
+        accessibilityState={{ busy: pull.refreshing }} style={styles.circleBtn} onPress={pull.refresh}>
+        <Ionicons name="refresh" size={22} color={colors.onImage} />
+      </Pressable>}
       {cat === "overview" && isCoreMember && (
         <Pressable accessibilityRole="button" accessibilityLabel="Change cover" style={({ pressed }) => [styles.circleBtn, pressed && styles.pressed]}
           onPress={() => setCoverPickerOpen(true)}>
@@ -932,6 +938,7 @@ function TripDetailsScreen({
         {navHeader}
         <ItineraryView
           showMap={cat === "map"}
+          onRefresh={onRefresh ? pull.refresh : undefined}
           trip={trip}
           actions={actions}
           canEdit={isCoreMember}
@@ -950,6 +957,7 @@ function TripDetailsScreen({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
       <ScrollView
+        {...pull.scrollProps}
         contentContainerStyle={[styles.detailsScroll, { paddingBottom: bottomOffset + spacing.xl }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -987,7 +995,7 @@ function TripDetailsScreen({
             ? trip.shareId
               ? <AccessPanel shareId={trip.shareId} currentUserId={currentUserId} />
               : <Text style={styles.loadingText}>Sharing will be available after the trip syncs. Check your connection.</Text>
-            : <TripSection trip={trip} currentUser={currentUser} actions={actions} section={section} />}
+            : <TripSection trip={trip} currentUser={currentUser} actions={actions} section={section} refreshVersion={refreshVersion} />}
         </View>
       </ScrollView>
       </KeyboardAvoidingView>

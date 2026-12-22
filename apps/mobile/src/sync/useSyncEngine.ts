@@ -10,7 +10,7 @@ import { pullChanges, pushOutbox } from "./syncService";
 type Actions = ReturnType<typeof usePersistedAppState>["actions"];
 
 export type SyncReason =
-  | "interval"
+  | "edit"
   | "screen-change"
   | "manual"
   | "refresh"
@@ -32,11 +32,6 @@ export type SyncEngine = {
   refresh: () => Promise<void>;
 };
 
-/**
- * How long the app must be backgrounded before returning to it triggers a
- * visible feed refresh ("opened after a significant amount of time").
- */
-const STALE_REFRESH_MS = 5 * 60 * 1000;
 /** Minimum time the refresh indicator stays up so it never just flickers. */
 const MIN_REFRESH_MS = 650;
 
@@ -50,11 +45,8 @@ function delay(ms: number): Promise<void> {
  * Local demo mode retains the queue without submitting requests.
  * Connected mode pins each mounted engine to its originating session.
  *
- * Triggers (architecture doc):
- *  - fixed interval flush (20s)
- *  - flush on screen change (wired from the app root)
- *  - flush on app background/close, pull on reconnect
- *  - pull-to-refresh
+ * Saves are triggered by outbox changes. Reads are triggered by navigation,
+ * foregrounding, a refresh gesture, or fetching the result of a save.
  */
 export function useSyncEngine({ state, actions }: { state: AppState; actions: Actions }): SyncEngine {
   const [hasPulled, setHasPulled] = useState(false);
@@ -67,18 +59,18 @@ export function useSyncEngine({ state, actions }: { state: AppState; actions: Ac
   const validator = useRef<string | undefined>(undefined);
   const stateRef = useRef(state);
   stateRef.current = state;
-  const runningRef = useRef(false);
-  const backgroundedAtRef = useRef<number | null>(null);
+  const queued = useRef(Promise.resolve());
+  const acknowledged = useRef(new Set<string>());
 
-  const run = useCallback(
-    async (_reason: SyncReason, opts?: { pull?: boolean }) => {
-      if (runningRef.current) return;
-      const current = stateRef.current;
+  const execute = useCallback(
+    async (opts?: { pull?: boolean }) => {
+      const latest = stateRef.current;
       const token = session.current;
-      if (!token || token !== getAuthToken() || !current.user) return;
+      if (!token || token !== getAuthToken() || !latest.user) return;
+      const current = { ...latest, outbox: latest.outbox.filter(item => !acknowledged.current.has(item.id)) };
       const wantPull = opts?.pull ?? true;
 
-      runningRef.current = true;
+      if (!wantPull && !current.outbox.length) return;
       setStatus("syncing");
       try {
         // Even a rejected edit needs a full pull to restore the server version.
@@ -86,14 +78,18 @@ export function useSyncEngine({ state, actions }: { state: AppState; actions: Ac
         if (current.outbox.length) validator.current = undefined;
         const { acceptedMutationIds, serverTime, stale } = await pushOutbox(current);
         if (token !== getAuthToken()) return;
-        if (acceptedMutationIds.length && !stale) actions.markSynced(acceptedMutationIds, serverTime);
+        const acknowledge = () => {
+          for (const id of acceptedMutationIds) acknowledged.current.add(id);
+          if (acceptedMutationIds.length) actions.markSynced(acceptedMutationIds, serverTime);
+        };
+        if (!stale) acknowledge();
         // Files remain on-device until object storage is configured.
-        if (wantPull || stale) {
+        if (wantPull || stale || acceptedMutationIds.length) {
           const account = stale ? await tripsApi.me() : undefined;
           if (token !== getAuthToken()) return;
           const result = await pullChanges(validator.current);
           if (token !== getAuthToken()) return;
-          if (stale) actions.markSynced(acceptedMutationIds, serverTime);
+          if (stale) acknowledge();
           if (result) {
             actions.applyPulledTrips(result.changes, account);
             validator.current = result.etag;
@@ -109,13 +105,28 @@ export function useSyncEngine({ state, actions }: { state: AppState; actions: Ac
           ? "Session expired. Log out and sign in again to sync."
           : error instanceof ApiError && [400, 413].includes(error.status)
             ? "Some changes couldn’t sync. Check your recent edits and try again."
-            : "Sync unavailable. We’ll retry automatically.");
-      } finally {
-        runningRef.current = false;
+            : "Sync unavailable. Refresh to try again.");
       }
     },
     [actions]
   );
+
+  const run = useCallback((_reason: SyncReason, opts?: { pull?: boolean }) => {
+    const task = queued.current.then(() => execute(opts));
+    queued.current = task;
+    return task;
+  }, [execute]);
+
+  useEffect(() => {
+    const pendingIds = new Set(state.outbox.map(item => item.id));
+    for (const id of acknowledged.current) {
+      if (!pendingIds.has(id)) acknowledged.current.delete(id);
+    }
+    if (!state.outbox.some(item => !acknowledged.current.has(item.id)) || !session.current) return;
+    // Coalesce edits made close together. No work is scheduled while idle.
+    const save = setTimeout(() => void run("edit", { pull: false }), 300);
+    return () => clearTimeout(save);
+  }, [state.outbox, run]);
 
   const syncNow = useCallback(
     (reason: SyncReason, opts?: { pull?: boolean }) => {
@@ -142,36 +153,15 @@ export function useSyncEngine({ state, actions }: { state: AppState; actions: Ac
     [run]
   );
 
-  // Fixed-interval flush.
   useEffect(() => {
-    const timer = setInterval(() => run("interval", { pull: true }), API_CONFIG.syncIntervalMs);
-    return () => clearInterval(timer);
-  }, [run]);
-
-  // App background/close (flush) and reconnect/foreground.
-  useEffect(() => {
-    const prev = { value: RNAppState.currentState };
+    let previous = RNAppState.currentState;
     const sub = RNAppState.addEventListener("change", (next: AppStateStatus) => {
-      const wasActive = prev.value === "active";
-      const goingInactive = next === "background" || next === "inactive";
-      if (wasActive && goingInactive) {
-        backgroundedAtRef.current = Date.now();
-        run("app-background", { pull: false });
-      } else if (!wasActive && next === "active") {
-        const awayMs = backgroundedAtRef.current ? Date.now() - backgroundedAtRef.current : 0;
-        backgroundedAtRef.current = null;
-        if (awayMs >= STALE_REFRESH_MS) {
-          // Reopened after a significant amount of time: refresh the feed visibly.
-          foregroundRefresh("reconnect");
-        } else {
-          // Retry a missing initial snapshot even on a short switch-away.
-          run("reconnect", { pull: !hasPulled });
-        }
-      }
-      prev.value = next;
+      if (previous === "active" && next !== "active") void run("app-background", { pull: false });
+      if (previous !== "active" && next === "active") void foregroundRefresh("reconnect");
+      previous = next;
     });
     return () => sub.remove();
-  }, [run, foregroundRefresh, hasPulled]);
+  }, [run, foregroundRefresh]);
 
   return {
     status: status === "idle" && state.outbox.length ? "pending" : status,

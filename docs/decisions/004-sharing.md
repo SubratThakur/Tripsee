@@ -48,9 +48,9 @@ An owner upsert based on a revision older than the last collaborative save is
 rejected even if its clock is ahead. The owner app pulls the current plan and warns
 that stale edits were replaced. Owner deletes still follow timestamp ordering.
 
-Shared screens keep drafts in memory and recheck access every 20 seconds and on
-foreground. Followers refresh automatically. Editors get a reload notice on a
-revision change. A conflict preserves the draft for review until reload or exit.
+Shared screens keep drafts in memory and recheck access when opened, when the app
+returns to the foreground, and on manual refresh. Completed edits save automatically.
+A revision conflict preserves the draft for review until reload or exit.
 There is no automatic merge. A disconnected open screen may display the last
 response until a new authorization check succeeds or the screen closes.
 The server checks every save. An access denial clears the shared draft.

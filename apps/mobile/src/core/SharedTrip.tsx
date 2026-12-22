@@ -1,8 +1,11 @@
+import { usePullRefresh } from "../components/usePullRefresh";
+import { getAuthToken } from "../api/config";
+import { Alert } from "../components/Alert";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { GroupPolls } from "./Polls";
 import { GroupExpenses } from "./Expenses";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError } from "../api/client";
 import { sharingApi } from "../api/sharing";
@@ -18,18 +21,25 @@ export function SharedTrip({ shareId, currentUserId, onBack }: {
 }) {
   const [section, select] = useState("Plan");
   const [draft, setDraft] = useState<Draft>();
+  const currentDraft = useRef(draft);
+  currentDraft.current = draft;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const session = useRef(getAuthToken());
+  const editing = useRef(false);
+  const onEditing = useCallback((active: boolean) => { editing.current = active; }, []);
+  const attempted = useRef<string | undefined>(undefined);
   const sequence = useRef(0);
   const writing = useRef(false);
   // Reuse itinerary operations in memory only. This outbox never reaches owner sync or storage.
   const actions = useMemo(() => createActions(update => setDraft(old =>
     old && old.role !== "follower" && !old.stale && !old.state.trips[0].itineraryLocked
       ? { ...old, state: update(old.state) } : old)), []);
-  const refresh = useCallback(async (mode: "poll" | "reload" | { locked: boolean } | Draft) => {
-    if (writing.current) return;
+  const refresh = useCallback(async (mode: "background" | "reload" | { locked: boolean } | Draft) => {
+    if (writing.current || !session.current || session.current !== getAuthToken()) return;
     const id = ++sequence.current;
-    if (mode !== "poll") {
+    if (mode !== "background") {
       writing.current = true;
       setBusy(true);
     }
@@ -37,11 +47,12 @@ export function SharedTrip({ shareId, currentUserId, onBack }: {
       const view = typeof mode === "string" ? await sharingApi.view(shareId)
         : "locked" in mode ? await sharingApi.setItineraryLock(shareId, mode.locked)
           : await sharingApi.save(shareId, mode.revision, mode.state.trips[0]);
-      if (id !== sequence.current) return;
+      if (id !== sequence.current || session.current !== getAuthToken()) return;
       setError("");
-      setDraft(old => receivePlan(old, view, initialState, mode === "poll"));
+      setDraft(old => receivePlan(old, view, initialState,
+        mode === "background" && (editing.current || !!old?.state.outbox.length || !!old?.editsDiscarded)));
     } catch (cause) {
-      if (id !== sequence.current) return;
+      if (id !== sequence.current || session.current !== getAuthToken()) return;
       const status = cause instanceof ApiError ? cause.status : 0;
       if ([401, 403, 404].includes(status)) {
         setDraft(undefined);
@@ -51,31 +62,56 @@ export function SharedTrip({ shareId, currentUserId, onBack }: {
         // Fetch the lock and the current plan immediately after a concurrent save is refused.
         try {
           const view = await sharingApi.view(shareId);
-          if (id === sequence.current) setDraft(old => receivePlan(old, view, initialState, true));
+          if (id === sequence.current && session.current === getAuthToken()) setDraft(old => receivePlan(old, view, initialState, true));
         } catch {
-          // The next poll retries. Editing stays disabled until then.
+          // Editing stays disabled until the plan is refreshed.
         }
       } else {
         setError(status === 400 ? "Check your itinerary changes." : "Couldn’t sync. Check your connection and retry.");
       }
     } finally {
-      if (mode !== "poll") {
+      if (mode !== "background") {
         writing.current = false;
         setBusy(false);
       }
     }
   }, [shareId]);
 
-  useEffect(() => {
-    void refresh("poll");
-    const timer = setInterval(() => void refresh("poll"), 20000);
-    const sub = AppState.addEventListener("change", state => {
-      if (state === "active") void refresh("poll");
-    });
-    return () => { sequence.current++; clearInterval(timer); sub.remove(); };
+  const refreshDraft = useCallback(() => {
+    const pending = currentDraft.current;
+    if (pending?.state.outbox.length && !pending.stale && pending.role !== "follower" &&
+        !pending.state.trips[0].itineraryLocked) {
+      attempted.current = pending.state.outbox[0].id;
+      return refresh(pending);
+    }
+    return refresh("background");
   }, [refresh]);
 
+  useEffect(() => {
+    void refresh("background");
+    const sub = AppState.addEventListener("change", state => {
+      if (state === "active") void refreshDraft();
+    });
+    return () => { sequence.current++; sub.remove(); };
+  }, [refresh, refreshDraft]);
+
   const dirty = !!draft?.state.outbox.length;
+  useEffect(() => {
+    const mutation = draft?.state.outbox[0]?.id;
+    if (!draft || !mutation || attempted.current === mutation || draft.stale || busy ||
+        draft.role === "follower" || draft.state.trips[0].itineraryLocked) return;
+    const save = setTimeout(() => {
+      if (writing.current) return;
+      attempted.current = mutation;
+      void refresh(draft);
+    }, 300);
+    return () => clearTimeout(save);
+  }, [draft, busy, refresh]);
+
+  const pull = usePullRefresh(async () => {
+    setRefreshVersion(version => version + 1);
+    await refreshDraft();
+  });
   function discard(action: () => void) {
     if (!dirty) return action();
     Alert.alert("Discard unsaved edits?", "Your changes are only on this screen.", [
@@ -93,12 +129,12 @@ export function SharedTrip({ shareId, currentUserId, onBack }: {
         <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
       </Pressable>
       <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{trip?.name ?? "Shared trip"}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Reload" disabled={busy}
-        style={styles.icon} onPress={() => discard(() => void refresh("reload"))}>
+      <Pressable accessibilityRole="button" accessibilityLabel={draft?.stale ? "Reload" : "Refresh trip"} disabled={busy || pull.refreshing}
+        style={styles.icon} onPress={() => draft?.stale ? discard(() => void refresh("reload")) : void pull.refresh()}>
         <Ionicons name="refresh" size={22} color={colors.textPrimary} />
       </Pressable>
-      {draft && dirty && !draft.stale && !trip?.itineraryLocked &&
-        <PanelButton primary text="Save plan" disabled={busy} onPress={() => void refresh(draft)} />}
+      {draft && dirty && !!error && !draft.stale && !trip?.itineraryLocked &&
+        <PanelButton primary text="Retry save" disabled={busy} onPress={() => void refresh(draft)} />}
     </View>
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.notice}>{error}</Text>}
     {draft && trip ? <>
@@ -116,12 +152,13 @@ export function SharedTrip({ shareId, currentUserId, onBack }: {
         ))}
       </View>
       <View pointerEvents={busy ? "none" : "auto"} style={{ flex: 1 }}>
-        {visible === "Polls" || visible === "Expenses" ? <ScrollView key={visible} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+        {visible === "Polls" || visible === "Expenses" ? <ScrollView {...pull.scrollProps} key={visible} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
           contentContainerStyle={{ padding: spacing.lg }}>
-          {visible === "Polls" ? <GroupPolls key={shareId} shareId={shareId} /> : <GroupExpenses key={shareId} shareId={shareId} />}
-        </ScrollView> : visible === "People" ? <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: spacing.lg }}>
+          {visible === "Polls" ? <GroupPolls key={shareId} shareId={shareId} refreshVersion={refreshVersion} /> : <GroupExpenses key={shareId} shareId={shareId} refreshVersion={refreshVersion} />}
+        </ScrollView> : visible === "People" ? <ScrollView {...pull.scrollProps} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: spacing.lg }}>
           <AccessPanel key={draft.role} shareId={shareId} currentUserId={currentUserId} onLeave={onBack} />
         </ScrollView> : <ItineraryView key={draft.revision + (draft.role === "follower" ? "read" : "edit")} shared trip={trip} actions={actions}
+          onRefresh={pull.refresh} onEditing={onEditing}
           onToggleLock={canManageLock ? () => discard(() => void refresh({ locked: !trip.itineraryLocked })) : undefined}
           lockBusy={busy}
           showMap={visible === "Map"} canEdit={draft.role !== "follower" && !draft.stale} />}

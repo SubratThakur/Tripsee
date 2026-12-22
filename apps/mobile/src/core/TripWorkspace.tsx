@@ -1,3 +1,5 @@
+import { usePullRefresh } from "../components/usePullRefresh";
+import { Alert } from "../components/Alert";
 import { MemberActions, roleLabels } from "./MemberActions";
 import { MoreButton } from "./ItineraryMoreButton";
 import { Disclosure, PanelButton, SheetHeader } from "./PanelControls";
@@ -12,7 +14,6 @@ import { activityProgress, activitySchema, clockTime as clock, destinationsFor, 
 import { API_CONFIG } from "../api/config";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Keyboard,
   Image,
@@ -185,11 +186,13 @@ export function TripSection({
   currentUser,
   actions,
   section,
+  refreshVersion,
 }: {
   trip: Trip;
   currentUser: string;
   actions: Actions;
   section: TabKey;
+  refreshVersion?: number;
 }) {
   const myRole: Role =
     trip.members.find((m) => m.name === currentUser)?.role ?? (trip.createdBy === currentUser ? "admin" : "follower");
@@ -202,8 +205,8 @@ export function TripSection({
         <Overview trip={trip} currentUser={currentUser} actions={actions} isAdmin={isAdmin} />
       ) : null}
       {section === "travelers" ? <Travelers trip={trip} currentUser={currentUser} actions={actions} isAdmin={isAdmin} /> : null}
-      {section === "polls" ? <Polls trip={trip} currentUser={currentUser} actions={actions} canEdit={canEdit} /> : null}
-      {section === "expenses" ? <Expenses trip={trip} actions={actions} canEdit={canEdit} /> : null}
+      {section === "polls" ? <Polls trip={trip} currentUser={currentUser} actions={actions} canEdit={canEdit} refreshVersion={refreshVersion} /> : null}
+      {section === "expenses" ? <Expenses trip={trip} actions={actions} canEdit={canEdit} refreshVersion={refreshVersion} /> : null}
       {section === "media" ? <Media trip={trip} actions={actions} canEdit={canEdit} /> : null}
       {section === "live" ? <Live trip={trip} actions={actions} canEdit={canEdit && !trip.itineraryLocked} /> : null}
       {section === "insights" ? <Insights trip={trip} /> : null}
@@ -327,6 +330,8 @@ export function ItineraryView({
   canEdit: hasEditAccess,
   onToggleLock,
   lockBusy = false,
+  onRefresh,
+  onEditing,
   bottomPadding = spacing.xl,
 }: {
   trip: Trip;
@@ -334,6 +339,8 @@ export function ItineraryView({
   canEdit: boolean;
   onToggleLock?: () => void;
   lockBusy?: boolean;
+  onRefresh?: () => Promise<void>;
+  onEditing?: (editing: boolean) => void;
   bottomPadding?: number;
   shared?: boolean;
   offline?: boolean;
@@ -348,6 +355,12 @@ export function ItineraryView({
   }, [showMap]);
   const [editor, setEditor] = useState<{ day: number; activity?: TripActivity; pin?: PickedLocation; destinationId?: string }>();
   const [assignTarget, setAssignTarget] = useState<TripActivity | null>(null);
+  const editing = !!(editor || assignTarget);
+  useEffect(() => {
+    onEditing?.(editing);
+    return () => onEditing?.(false);
+  }, [onEditing, editing]);
+  const pull = usePullRefresh(onRefresh);
   const [expandedActivity, setExpandedActivity] = useState<string>();
   const [activityMenu, setActivityMenu] = useState<string>();
   const editDays = canEdit && !shared;
@@ -526,7 +539,7 @@ export function ItineraryView({
         </View>
       )}
       {showMap ? (
-        <RoutePlanner trip={trip} bottomPadding={bottomPadding} canEdit={canEdit}
+        <RoutePlanner trip={trip} bottomPadding={bottomPadding} canEdit={canEdit} refreshProps={pull.scrollProps}
           scope={typeof scope === "number" && scope > maxDay ? "all" : scope} onScope={setScope}
           onTrack={id => actions.toggleDestinationVisit(trip.id, id)}
           onAdd={(pin, day, destinationId) => setEditor({ pin, day, destinationId })}
@@ -537,13 +550,17 @@ export function ItineraryView({
         <View style={{ flex: 1 }} ref={drag.viewport} collapsable={false}
           onLayout={event => drag.setViewportHeight(event.nativeEvent.layout.height)}>
         <ScrollView
+          {...pull.scrollProps}
           testID="itinerary-scroll"
           ref={drag.scroll}
           style={{ flex: 1 }}
           scrollEnabled={drag.source === undefined}
           removeClippedSubviews={false}
           onContentSizeChange={(_, contentHeight) => drag.setContentHeight(contentHeight)}
-          onScroll={event => { drag.offset.current = Math.max(0, event.nativeEvent.contentOffset.y); }}
+          onScroll={event => {
+            drag.offset.current = Math.max(0, event.nativeEvent.contentOffset.y);
+            pull.scrollProps.onScroll?.(event);
+          }}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: bottomPadding, gap: spacing.md }}

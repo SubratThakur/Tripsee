@@ -10,6 +10,11 @@
       "environment": "production",
       "distribution": "store",
       "autoIncrement": true,
+      "ios": {
+        "image": "macos-tahoe-26.4-xcode-26.4",
+        "node": "24.20.0",
+        "pnpm": "11.25.0"
+      },
       "env": { "EXPO_PUBLIC_TRIPSEE_VARIANT": "production" }
     }
   }

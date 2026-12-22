@@ -1,7 +1,8 @@
+import { Alert } from "../components/Alert";
 import { MemberActions, roleLabels as labels } from "./MemberActions";
 import { Disclosure, PanelButton } from "./PanelControls";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { inviteInput, type Access, type Inbox, type MemberRole } from "@tripsee/shared";
 import { ApiError } from "../api/client";
 import { getAuthToken } from "../api/config";
@@ -165,6 +166,7 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
   const [email, setEmail] = useState("");
   const [chosenRole, setChosenRole] = useState<MemberRole>("follower");
   const [byLink, setByLink] = useState(false);
+  const [webLink, setWebLink] = useState<{ id: string; url: string }>();
   const [left, setLeft] = useState(false);
   if (left) return <Text style={styles.body}>You left this trip.</Text>;
   if (!data) return status;
@@ -187,6 +189,10 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
     void run(async () => {
       const link = await sharingApi.invite(shareId, { role });
       if (!active()) return;
+      if (Platform.OS === "web") {
+        setWebLink({ id: link.id, url: inviteLink(link.token) });
+        return "Link ready. Copy it and share it privately.";
+      }
       try {
         const result = await Share.share({ message: inviteLink(link.token) });
         if (result.action !== Share.dismissedAction) return "Link created. You can revoke it under Pending invitations.";
@@ -234,6 +240,15 @@ function AccessControls({ shareId, currentUserId, onLeave }: PanelProps) {
           {byLink ? <>
             <Text style={styles.body}>Anyone with the link can join as {labels[role]} within seven days. Share privately.</Text>
             <PanelButton primary id="share-link" text="Share link" disabled={busy} onPress={share} />
+            {webLink && data.invitations.some(invitation => invitation.id === webLink.id) && <>
+              <TextInput testID="share-web-link" accessibilityLabel="TripSee invitation link"
+                style={styles.input} value={webLink.url} editable={false} />
+              <PanelButton id="copy-web-link" text="Copy link" disabled={busy} onPress={() => {
+                const manual = () => Alert.alert("Copy the invitation link", "Select and copy the address shown above.");
+                if (!navigator.clipboard) return manual();
+                void navigator.clipboard.writeText(webLink.url).catch(manual);
+              }} />
+            </>}
           </> : <>
             <TextInput testID="share-email" accessibilityLabel="Existing account email" style={styles.input} placeholder="TripSee account email"
               keyboardType="email-address" autoCorrect={false} autoCapitalize="none" maxLength={254} editable={!busy}

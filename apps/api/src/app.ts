@@ -6,6 +6,7 @@ import { searchPlaces } from "./places.js";
 import { openapi } from "./openapi.js";
 import Fastify, { type FastifyRequest } from "fastify";
 import rateLimit from "@fastify/rate-limit";
+import cors from "@fastify/cors";
 import { eq, sql } from "drizzle-orm";
 import { ZodError, z } from "zod";
 import { batchSchema, planRequest, searchQuery } from "@tripsee/shared";
@@ -31,7 +32,7 @@ function requireSession(request: FastifyRequest): Session {
 // Absorb a reconnect burst while Node drains the accept queue. The OS can cap this.
 export const listenBacklog = 2048;
 
-export function buildApp(db: Db, logger = false, providers: Providers = {}, mail?: SignupMail, apple?: AppleProvider) {
+export function buildApp(db: Db, logger = false, providers: Providers = {}, mail?: SignupMail, apple?: AppleProvider, webOrigins: string | string[] = []) {
   const app = Fastify({ logger, logController: new Fastify.LogController({ disableRequestLogging: true }), requestTimeout: 30000 });
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("Cache-Control", "no-store");
@@ -60,6 +61,15 @@ export function buildApp(db: Db, logger = false, providers: Providers = {}, mail
   app.setNotFoundHandler((_request, reply) =>
     reply.code(404).send({ error: { code: "NOT_FOUND", message: "Route not found." } })
   );
+  if (webOrigins.length) {
+    app.register(cors, {
+      origin: typeof webOrigins === "string" ? [webOrigins] : webOrigins,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+      allowedHeaders: ["Authorization", "Content-Type", "If-None-Match"],
+      exposedHeaders: ["ETag"],
+      maxAge: 600,
+    });
+  }
   app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
   app.register(async (routes) => {
     routes.get("/openapi.json", async () => openapi);

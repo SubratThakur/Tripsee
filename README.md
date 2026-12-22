@@ -5,6 +5,19 @@ itinerary, map your stops, track visits, split expenses and vote on group plans.
 
 [See the screens](docs/mobile-ux.md) · [Browse all guides](docs/README.md)
 
+## Try the web beta
+
+Open **[gettripsee.github.io](https://gettripsee.github.io/)** to create an account and plan a trip.
+
+### Add TripSee to your iPhone Home Screen
+
+1. Open the beta in **Safari** and tap **Share**. If Share is tucked away, open Safari’s page menu first.
+2. Choose **Add to Home Screen**.
+3. Turn on **Open as Web App** if shown, then tap **Add**.
+4. Open **TripSee** from your Home Screen.
+
+For setup and deployment details, see the [web beta guide](docs/web-beta.md).
+
 ## Try the demo
 
 Use Node.js 24 and pnpm 11.25.0. From the project root, run these commands

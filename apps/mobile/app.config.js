@@ -39,6 +39,11 @@ module.exports = ({ config }) => {
   }
   return {
     ...config,
+    web: { ...config.web, bundler: "metro" },
+    experiments: {
+      ...config.experiments,
+      baseUrl: process.env.TRIPSEE_WEB_BASE_PATH || config.experiments?.baseUrl,
+    },
     name: staging ? "TripSee Staging" : config.name,
     scheme: staging ? "tripsee-staging" : config.scheme,
     ios: { ...config.ios, bundleIdentifier: appId, usesAppleSignIn: appleSignIn },

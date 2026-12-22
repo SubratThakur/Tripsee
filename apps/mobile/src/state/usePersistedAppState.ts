@@ -4,7 +4,7 @@ import { destinationsFor, itineraryLength, newPoll, pollLabels, type NewPoll } f
 import { deriveEndDate } from "../core/dateUtils";
 import { mergeAccount, normalizeTrip, reconcile } from "./reconcile";
 import type { AccountSession, PullChangesResponse } from "../api/tripsApi";
-import { API_CONFIG, getAuthToken } from "../api/config";
+import { API_CONFIG, getAuthToken, IS_BROWSER } from "../api/config";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useMemo, useState } from "react";
 import { resolveCoverImage } from "../theme/coverImages";
@@ -260,6 +260,7 @@ export function removeStoredAccount(userId: string) {
 
 export function usePersistedAppState(session?: AccountSession) {
   const storageKey = session ? accountStorageKey(session.userId) : STORAGE_KEY;
+  const persist = !session || !IS_BROWSER;
   const [attempt, setAttempt] = useState(0);
   const [storageError, setStorageError] = useState<string>();
   const [state, setState] = useState<AppState>(initialState);
@@ -268,7 +269,7 @@ export function usePersistedAppState(session?: AccountSession) {
   useEffect(() => {
     async function hydrate() {
       try {
-        const raw = await AsyncStorage.getItem(storageKey);
+        const raw = persist ? await AsyncStorage.getItem(storageKey) : null;
         const parsed = raw ? JSON.parse(raw) as AppState : initialState;
         if (parsed.outbox != null && !Array.isArray(parsed.outbox)) throw new Error("Invalid pending edits");
         const trips = !session && !raw ? seedTrips : parsed.trips ?? [];
@@ -286,14 +287,14 @@ export function usePersistedAppState(session?: AccountSession) {
       }
     }
     void hydrate();
-  }, [storageKey, session, attempt]);
+  }, [storageKey, session, attempt, persist]);
 
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || !persist) return;
     AsyncStorage.setItem(storageKey, JSON.stringify(state))
       .then(() => setStorageError(undefined))
       .catch(() => setStorageError("Device storage unavailable. Changes may be lost on restart."));
-  }, [state, isHydrated, storageKey]);
+  }, [state, isHydrated, storageKey, persist]);
 
   // A native confirmation or picker can finish after the network drops.
   const actions = useMemo(() => createActions(update => {

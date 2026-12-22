@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import * as Network from "expo-network";
 import { inboxSchema, offlineSnapshot } from "@tripsee/shared";
 import { apiFetch, observeSession, type SessionEvent } from "../api/client";
@@ -30,7 +30,7 @@ export function useOfflineSync(session: AccountSession | undefined, disconnect: 
     }
 
     async function refresh() {
-      if (!active()) return;
+      if (!active() || Platform.OS === "web") return;
       if (running) { pending = true; return; }
       running = true;
       const generation = version;
@@ -48,7 +48,7 @@ export function useOfflineSync(session: AccountSession | undefined, disconnect: 
         saveOffline(saved, snapshot);
         setNotice("");
       } catch {
-        if (active()) setNotice("Couldn’t refresh offline trips. We’ll retry automatically.");
+        if (active()) setNotice("Couldn’t refresh offline trips. Open TripSee again to retry.");
       } finally {
         running = false;
         if (pending && active()) { pending = false; void refresh(); }
@@ -57,6 +57,7 @@ export function useOfflineSync(session: AccountSession | undefined, disconnect: 
 
     // Remove revoked memberships immediately, even if the follow-up download fails.
     async function prune(keep: (id: string) => boolean) {
+      if (Platform.OS === "web") return;
       version++;
       try {
         const saved = await identity;
@@ -101,13 +102,9 @@ export function useOfflineSync(session: AccountSession | undefined, disconnect: 
     const foreground = AppState.addEventListener("change", state => {
       if (state === "active") void refresh();
     });
-    const timer = setInterval(() => {
-      if (AppState.currentState === "active") void refresh();
-    }, 60000);
     void refresh();
     return () => {
       mounted = false;
-      clearInterval(timer);
       unsubscribe();
       foreground.remove();
       network.remove();

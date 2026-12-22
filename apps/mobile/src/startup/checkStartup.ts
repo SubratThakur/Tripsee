@@ -1,6 +1,6 @@
 import { account } from "@tripsee/shared";
 import { ApiError, apiFetch } from "../api/client";
-import { API_CONFIG } from "../api/config";
+import { API_CONFIG, IS_BROWSER } from "../api/config";
 import type { AccountSession } from "../api/tripsApi";
 import { forgetSession, readSession, rememberSession } from "./sessionStore";
 
@@ -35,7 +35,7 @@ export async function checkStartup(
     if (profile.userId !== saved.userId) return { kind: "storage" };
     const session = { ...profile, token: saved.token };
     // Upgrade sessions from before encrypted offline trips were available.
-    if (!saved.offlineKey && !signal.aborted) await rememberSession(session).catch(() => {});
+    if (!IS_BROWSER && !saved.offlineKey && !signal.aborted) await rememberSession(session).catch(() => {});
     return { kind: "ready", session };
   } catch (error) {
     if (saved && error instanceof ApiError && error.status === 401 && !signal.aborted) {

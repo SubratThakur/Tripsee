@@ -2,7 +2,7 @@ services:
   - type: web
     name: tripsee-production-api
     runtime: docker
-    plan: starter
+    plan: 0.5c-512mb
     region: oregon
     branch: main
     autoDeployTrigger: "off"
@@ -31,6 +31,7 @@ services:
 databases:
   - name: tripsee-production-db
     plan: 0.5c-1g
+    diskSizeGB: 15
     region: oregon
     postgresMajorVersion: "18"
     ipAllowList: []

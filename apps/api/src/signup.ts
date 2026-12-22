@@ -31,7 +31,8 @@ export function configureVerificationMail(env = process.env): { mail?: SignupMai
   if (!key) issues.push("TRIPSEE_OTP_KEY is missing");
   else if (!/^[a-f\d]{64}$/i.test(key)) issues.push("TRIPSEE_OTP_KEY must be 64 hexadecimal characters");
 
-  if (resendKey || from || (!user && !pass)) {
+  const useGmail = env.TRIPSEE_MAIL_PROVIDER === "gmail" || !(resendKey || from || (!user && !pass));
+  if (!useGmail) {
     if (!resendKey) issues.push("TRIPSEE_RESEND_API_KEY is missing");
     if (!from) issues.push("TRIPSEE_EMAIL_FROM is missing");
   } else {
@@ -40,7 +41,7 @@ export function configureVerificationMail(env = process.env): { mail?: SignupMai
   }
   if (issues.length || !key) return { issues };
   const buffer = Buffer.from(key, "hex");
-  if (resendKey && from) return { issues, mail: {
+  if (!useGmail && resendKey && from) return { issues, mail: {
     key: buffer,
     async send(email, code, purpose = "signup") {
       const response = await fetch("https://api.resend.com/emails", {

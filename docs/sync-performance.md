@@ -1,6 +1,6 @@
 # Conditional owner sync
 
-The Expo sync engine polls every 20 seconds while active. On the local Fastify
+The benchmark used a 20-second polling schedule. TripSee now fetches on navigation, foregrounding, and manual refresh, and saves edits as they happen. On the local Fastify
 and PostgreSQL fixture with 10 trips and 20 activities per trip, two requests
 for the same data produced these results.
 

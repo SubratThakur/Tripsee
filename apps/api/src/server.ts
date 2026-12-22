@@ -5,13 +5,20 @@ import { connect } from "./db.js";
 import { checkProductionEnv } from "./production.js";
 
 checkProductionEnv(process.env);
+const webOrigins = process.env.TRIPSEE_WEB_ORIGIN?.trim().split(",").map(origin => origin.trim()).filter(Boolean) ?? [];
+for (const origin of webOrigins) {
+  const url = URL.parse(origin);
+  if (!url || url.protocol !== "https:" || url.origin !== origin) {
+    throw new Error("TRIPSEE_WEB_ORIGIN must contain HTTPS origins without paths");
+  }
+}
 const { db, pool } = connect();
 const verification = configureVerificationMail();
 const app = buildApp(db, true, {
   photon: process.env.PHOTON_URL,
   driving: process.env.OSRM_DRIVING_URL,
   walking: process.env.OSRM_WALKING_URL,
-}, verification.mail, appleProvider());
+}, verification.mail, appleProvider(), webOrigins);
 if (verification.issues.length) {
   app.log.warn({ issues: verification.issues }, "Verification email is unavailable");
 }

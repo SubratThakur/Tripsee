@@ -1,6 +1,7 @@
+import { Alert } from "../components/Alert";
 import { PanelButton, VisibilityTabs } from "./PanelControls";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 import type { Ledger, LedgerChange } from "@tripsee/shared";
 import { ApiError } from "../api/client";
 import { API_CONFIG, getAuthToken } from "../api/config";
@@ -11,7 +12,7 @@ import type { createActions } from "../state/usePersistedAppState";
 import { colors, spacing } from "../theme/tokens";
 import { ExpensePanel } from "./ExpensePanel";
 
-export function GroupExpenses({ shareId }: { shareId: string }) {
+export function GroupExpenses({ shareId, refreshVersion = 0 }: { shareId: string; refreshVersion?: number }) {
   const [ledger, setLedger] = useState<Ledger>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,11 +26,11 @@ export function GroupExpenses({ shareId }: { shareId: string }) {
   const [generation, setGeneration] = useState(0);
   const last = useRef<Ledger | undefined>(undefined);
 
-  const request = useCallback(async (mode: "poll" | "reload" | { revision: number; change: LedgerChange; currency: Ledger["currency"] }) => {
+  const request = useCallback(async (mode: "background" | "reload" | { revision: number; change: LedgerChange; currency: Ledger["currency"] }) => {
     if (writing.current || !mounted.current || session.current !== getAuthToken()) return false;
     const sequenceId = ++sequence.current;
     const active = () => mounted.current && session.current === getAuthToken() && sequence.current === sequenceId;
-    if (mode !== "poll") {
+    if (mode !== "background") {
       writing.current = true;
       setBusy(true);
     }
@@ -39,7 +40,7 @@ export function GroupExpenses({ shareId }: { shareId: string }) {
       if (!active()) return false;
       const previous = last.current;
       const roleChanged = previous && previous.role !== next.role;
-      if (mode === "poll" && editing.current && previous && !roleChanged) {
+      if (mode === "background" && editing.current && previous && !roleChanged) {
         // Keep an open editor bound to the revision from which it was opened.
         if (previous.revision !== next.revision || previous.currency !== next.currency ||
           JSON.stringify(previous.participants) !== JSON.stringify(next.participants)) setStale(true);
@@ -70,7 +71,7 @@ export function GroupExpenses({ shareId }: { shareId: string }) {
       }
       return false;
     } finally {
-      if (mode !== "poll") {
+      if (mode !== "background") {
         writing.current = false;
         if (active()) setBusy(false);
       }
@@ -79,13 +80,12 @@ export function GroupExpenses({ shareId }: { shareId: string }) {
 
   useEffect(() => {
     mounted.current = true;
-    void request("reload");
-    const timer = setInterval(() => void request("poll"), API_CONFIG.syncIntervalMs);
     const listener = AppState.addEventListener("change", state => {
-      if (state === "active") void request("poll");
+      if (state === "active") void request("background");
     });
-    return () => { mounted.current = false; clearInterval(timer); listener.remove(); };
+    return () => { mounted.current = false; listener.remove(); };
   }, [request]);
+  useEffect(() => { void request("background"); }, [request, refreshVersion]);
   function refresh() {
     if (!editing.current) return void request("reload");
     Alert.alert("Discard this draft?", "Reloading replaces your unsaved form.", [
@@ -105,8 +105,8 @@ export function GroupExpenses({ shareId }: { shareId: string }) {
   </View>;
 }
 
-export function Expenses({ trip, actions, canEdit }: {
-  trip: Trip; actions: ReturnType<typeof createActions>; canEdit: boolean;
+export function Expenses({ trip, actions, canEdit, refreshVersion }: {
+  trip: Trip; actions: ReturnType<typeof createActions>; canEdit: boolean; refreshVersion?: number;
 }) {
   const [shared, setShared] = useState(false);
   const { ledger, invalid } = useMemo(() => privateLedger(trip, canEdit), [trip, canEdit]);
@@ -134,7 +134,7 @@ export function Expenses({ trip, actions, canEdit }: {
   }
   return <View style={styles.stack}>
     {API_CONFIG.enabled && <VisibilityTabs feature="expenses" shared={shared} onChange={setShared} />}
-    {shared ? trip.shareId ? <GroupExpenses key={trip.shareId} shareId={trip.shareId} />
+    {shared ? trip.shareId ? <GroupExpenses key={trip.shareId} shareId={trip.shareId} refreshVersion={refreshVersion} />
       : <Text style={styles.hint}>Sync this trip before adding shared expenses.</Text>
       : <>
         <Text style={styles.hint}>Private expenses use names from Travelers. Only you see these entries and this budget.</Text>

@@ -4,15 +4,30 @@ import {
 } from "@tripsee/shared";
 import { apiFetch } from "./client";
 
+const validToken = /^[a-f0-9]{64}$/;
+const webFragment = /^#join\/([a-f0-9]{64})$/;
+const webPage = () => typeof document === "undefined" ? undefined : new URL(document.location.href);
+
 export function parseInviteToken(value: string) {
   const input = value.trim();
   const prefix = `${inviteScheme}://join/`;
   const token = input.startsWith(prefix) ? input.slice(prefix.length) : input;
-  return /^[a-f0-9]{64}$/.test(token) ? token : undefined;
+  if (validToken.test(token)) return token;
+  const page = webPage();
+  if (!page) return;
+  let candidate: URL;
+  try { candidate = new URL(input); } catch { return; }
+  if (candidate.origin === page.origin && candidate.pathname === page.pathname) return candidate.hash.match(webFragment)?.[1];
 }
 
 const inviteScheme = process.env.EXPO_PUBLIC_TRIPSEE_VARIANT === "staging" ? "tripsee-staging" : "tripsee";
-export const inviteLink = (token: string) => `${inviteScheme}://join/${token}`;
+export function inviteLink(token: string) {
+  const page = webPage();
+  if (!page) return `${inviteScheme}://join/${token}`;
+  page.search = "";
+  page.hash = "join/" + token;
+  return page.href;
+}
 
 const base = "/sharing";
 export const sharingApi = {

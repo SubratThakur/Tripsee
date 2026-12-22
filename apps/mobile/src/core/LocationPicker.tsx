@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import MapView, { Marker, PROVIDER_DEFAULT, Region } from "react-native-maps";
+import MapView, { Marker, PROVIDER_DEFAULT, Region } from "./MapSurface";
 import { colors, radius, spacing, typography } from "../theme/tokens";
 
 export type PickedLocation = { label: string; short?: string; lat: number; lng: number };
@@ -202,7 +202,8 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
             <Text style={styles.actionText}>Search</Text>
           </Pressable>
         </View>
-        {!query.trim() && <Text style={styles.guide}>Tap the map to drop a pin. Drag to adjust.</Text>}
+        {!query.trim() && <Text style={styles.guide}>{Platform.OS === "web"
+          ? "Search for a place or enter its coordinates." : "Tap the map to drop a pin. Drag to adjust."}</Text>}
       </View>
 
         {results.length > 0 ? (

@@ -4,6 +4,8 @@
 
 [Set up email verification](email-signup.md) · [Set up Google sign-in](google-sign-in.md)
 
+[Open or publish the web beta](web-beta.md)
+
 ## Feature guides
 
 Start with the mobile guide to use a feature, the API guide to integrate it,

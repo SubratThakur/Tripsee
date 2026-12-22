@@ -1,6 +1,7 @@
+import { Alert } from "../components/Alert";
 import { PanelButton, VisibilityTabs } from "./PanelControls";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 import type { PollBoard, PollChange } from "@tripsee/shared";
 import { ApiError } from "../api/client";
 import { API_CONFIG, getAuthToken } from "../api/config";
@@ -11,7 +12,7 @@ import type { Trip } from "../state/types";
 import { colors, spacing } from "../theme/tokens";
 import { PollPanel } from "./PollPanel";
 
-export function GroupPolls({ shareId }: { shareId: string }) {
+export function GroupPolls({ shareId, refreshVersion = 0 }: { shareId: string; refreshVersion?: number }) {
   const [board, setBoard] = useState<PollBoard>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,13 +58,13 @@ export function GroupPolls({ shareId }: { shareId: string }) {
 
   useEffect(() => {
     mounted.current = true;
-    void request();
-    const timer = setInterval(() => void request(), API_CONFIG.syncIntervalMs);
     const listener = AppState.addEventListener("change", state => {
       if (state === "active") void request();
     });
-    return () => { mounted.current = false; clearInterval(timer); listener.remove(); };
+    return () => { mounted.current = false; listener.remove(); };
   }, [request]);
+
+  useEffect(() => { void request(); }, [request, refreshVersion]);
 
   return <View style={styles.stack}>
     <Text style={styles.hint}>Everyone sees the results. Only you see your individual votes.</Text>
@@ -74,8 +75,8 @@ export function GroupPolls({ shareId }: { shareId: string }) {
   </View>;
 }
 
-export function Polls({ trip, currentUser, actions, canEdit }: {
-  trip: Trip; currentUser: string; actions: ReturnType<typeof createActions>; canEdit: boolean;
+export function Polls({ trip, currentUser, actions, canEdit, refreshVersion }: {
+  trip: Trip; currentUser: string; actions: ReturnType<typeof createActions>; canEdit: boolean; refreshVersion?: number;
 }) {
   const [shared, setShared] = useState(false);
   const board = useMemo(() => privateBoard(trip, currentUser, canEdit), [trip, currentUser, canEdit]);
@@ -92,7 +93,7 @@ export function Polls({ trip, currentUser, actions, canEdit }: {
 
   return <View style={styles.stack}>
     {API_CONFIG.enabled && <VisibilityTabs feature="polls" shared={shared} onChange={setShared} />}
-    {shared ? trip.shareId ? <GroupPolls key={trip.shareId} shareId={trip.shareId} />
+    {shared ? trip.shareId ? <GroupPolls key={trip.shareId} shareId={trip.shareId} refreshVersion={refreshVersion} />
       : <Text style={styles.hint}>Sync the trip to start a shared poll.</Text> : <>
       {API_CONFIG.enabled && <Text style={styles.hint}>Only you see these polls. Choose Shared to ask your group.</Text>}
       <PollPanel board={board} shared={false} busy={false} onChange={change} />
