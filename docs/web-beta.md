@@ -8,6 +8,8 @@ The public beta uses the Cloud Run API. Open it on a supported phone or tablet. 
 
 TripSee restores your sign-in when you reload the same browser tab. Safari and an installed Home Screen app use separate storage, so sign in separately the first time you open the Home Screen app.
 
+In a trip’s **Map** tab, drag to pan and pinch with two fingers to zoom. Tap the search icon for place suggestions, then pick an itinerary day for a result. The beta uses [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) and the [Photon demo server](https://github.com/komoot/photon#public-demo-server) for occasional searches. Both need an internet connection and have no uptime guarantee. Configure a Photon endpoint with Cloud Run’s `PHOTON_URL` variable.
+
 ## Build and publish
 
 The public site publishes the root of `main` in the [GetTripSee Pages repository](https://github.com/gettripsee/gettripsee.github.io). Only generated public files belong in that repository. From the source repo root, build with Node 24 and the workspace's pnpm version:

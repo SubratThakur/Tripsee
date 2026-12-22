@@ -76,7 +76,7 @@ export function authRoutes(app: FastifyInstance, db: Db, mail?: SignupMail, appl
       const [account] = await tx.insert(users).values({
         email: email.toLowerCase(),
         passwordHash: await hashPassword(password),
-        profile: { fullName, authMode: "email", gender, phone: phone.replace(/[ ()-]/g, "") },
+        profile: { fullName, authMode: "email", gender, phone: phone?.replace(/[ ()-]/g, "") },
       }).onConflictDoNothing({ target: users.email }).returning();
       return account && createSession(tx, account);
     });

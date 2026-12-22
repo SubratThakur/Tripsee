@@ -41,7 +41,7 @@ Run `eas submit --platform ios` and select the build ID returned by the producti
 
 - Create an email account using a real code. Reset its password, verify the old password and sessions fail, and delete the disposable account. Confirm deletion also revokes any Apple access when Apple sign-in is enabled.
 - Verify invitation and share links, revocation, role restrictions, account switching, offline viewing and reconnect, itinerary locks, expenses, polls, and map search. Verify fresh install and update behavior.
-- Review the privacy policy and App Store disclosures against the actual implementation. Include account and contact information, trip dates and places, shared content and expenses, attachments, offline copies, providers, retention, and deletion. Review whether the required phone and gender fields are necessary for public signup.
+- Review the privacy policy and App Store disclosures against the actual implementation. Include account and contact information, trip dates and places, shared content and expenses, attachments, offline copies, providers, retention, and deletion. Gender is optional at signup. Phone numbers can be added later in the profile.
 - Before public review, address the user-generated content requirements for shared trips, polls, and comments. Add reporting, blocking, objectionable-content filtering, and a support process that responds to reports. This moderation workflow is still pending.
 - Prepare the screenshots, age rating, support and privacy URLs, reviewer instructions, and a disposable reviewer account. Check the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
 

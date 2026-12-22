@@ -34,6 +34,7 @@ type PickerProps = {
   initial?: PickedLocation | null;
   initialQuery?: string;
   selectResultOnTap?: boolean;
+  previewOnly?: boolean;
   onClose: () => void;
   onSelect: (loc: PickedLocation) => void;
 };
@@ -50,7 +51,7 @@ export function LocationPickerModal(props: PickerProps & { visible: boolean }) {
 }
 
 // A fresh instance per opening keeps draft edits independent of parent renders.
-export function LocationPicker({ initial, initialQuery = "", nearby, selectResultOnTap, onClose, onSelect }: PickerProps) {
+export function LocationPicker({ initial, initialQuery = "", nearby, selectResultOnTap, previewOnly, onClose, onSelect }: PickerProps) {
   const motion = useMotion();
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView | null>(null);
@@ -202,8 +203,7 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
             <Text style={styles.actionText}>Search</Text>
           </Pressable>
         </View>
-        {!query.trim() && <Text style={styles.guide}>{Platform.OS === "web"
-          ? "Search for a place or enter its coordinates." : "Tap the map to drop a pin. Drag to adjust."}</Text>}
+        {!query.trim() && <Text style={styles.guide}>Tap the map to drop a pin. Drag to adjust.</Text>}
       </View>
 
         {results.length > 0 ? (
@@ -221,7 +221,8 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
               keyExtractor={(item, i) => `${item.lat},${item.lng},${i}`}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item, index }) => (
-                <Pressable testID={`place-result-${index + 1}`} accessibilityRole="button" accessibilityHint={selectResultOnTap ? "Opens the day selector for this place." : undefined}
+                <Pressable testID={`place-result-${index + 1}`} accessibilityRole="button"
+                  accessibilityHint={previewOnly ? "Shows this place on the map." : selectResultOnTap ? "Opens the day selector for this place." : undefined}
                   style={({ pressed }) => [styles.resultRow, pressed && styles.pressed]} onPress={() => chooseResult(item)}>
                   <Ionicons name="location-outline" size={18} color={colors.actionText} />
                   <View style={{ flex: 1 }}>
@@ -230,7 +231,7 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
                     </Text>
                     {item.label !== item.short && <Text style={styles.resultSub} numberOfLines={2}>{item.label}</Text>}
                   </View>
-                  {selectResultOnTap && <Ionicons name="add-circle-outline" size={22} color={colors.actionText} />}
+                  {selectResultOnTap && <Ionicons name={previewOnly ? "chevron-forward" : "add-circle-outline"} size={22} color={colors.actionText} />}
                 </Pressable>
               )}
             />
@@ -290,7 +291,7 @@ export function LocationPicker({ initial, initialQuery = "", nearby, selectResul
             }
           }}
         >
-          <Text style={styles.confirmText}>{selectResultOnTap ? "Choose a day for this pin" : "Use this location"}</Text>
+          <Text style={styles.confirmText}>{previewOnly ? "Show on map" : selectResultOnTap ? "Choose a day for this pin" : "Use this location"}</Text>
         </Pressable>
       </SafeAreaView>}
     </KeyboardAvoidingView>
@@ -322,8 +323,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  searchInput: { flex: 1, color: colors.textPrimary, fontSize: typography.body, padding: 0, minHeight: 48 },
-  mapWrap: { flex: 1 },
+  searchInput: { flex: 1, minWidth: 0, color: colors.textPrimary, fontSize: typography.body, padding: 0, minHeight: 48 },
+  mapWrap: { flex: 1, minHeight: 0 },
   results: {
     marginTop: spacing.xs,
     marginHorizontal: spacing.md,

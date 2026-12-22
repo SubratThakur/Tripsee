@@ -55,6 +55,8 @@ cloud run deploy tripsee-beta-api --region "$region" --image "$image" \
   --update-env-vars "^|^HOST=0.0.0.0|NODE_ENV=production|TRIPSEE_RUNTIME=production|TRIPSEE_WEB_ORIGIN=$web_origins|TRIPSEE_MAIL_PROVIDER=gmail|TRIPSEE_GMAIL_USER=$TRIPSEE_GMAIL_USER" \
   --set-secrets "DATABASE_URL=tripsee-neon-pooled:latest,TRIPSEE_OTP_KEY=tripsee-otp-key:latest,TRIPSEE_GMAIL_APP_PASSWORD=tripsee-gmail-app-password:latest"
 
+# A prior rollback can pin traffic to an older revision after a successful deploy.
+cloud run services update-traffic tripsee-beta-api --region "$region" --to-latest
 api=$(cloud run services describe tripsee-beta-api --region "$region" --format='value(status.url)')
 node "$root/scripts/smoke-staging.mjs" "$api"
 printf 'TripSee beta API: %s/v1\n' "$api"

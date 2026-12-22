@@ -33,7 +33,7 @@ type CanvasProps = {
   refit: number;
   target?: Stop;
   draft?: PickedLocation;
-  draftDay: number;
+  draftDay?: number;
   drop?: (location: PickedLocation) => void;
 };
 
@@ -115,10 +115,10 @@ function Canvas({ stops, height, route, target, draft, draftDay, drop, refit }: 
           );
         })}
         {draft && (
-          <Marker coordinate={nativePoint(draft)} title={`Day ${draftDay} · ${draft.label}`} zIndex={10}>
-            <View style={[styles.dayPin, styles.draftPin]}>
+          <Marker coordinate={nativePoint(draft)} title={draftDay ? `Day ${draftDay} · ${draft.label}` : draft.label} zIndex={10}>
+            {draftDay && <View style={[styles.dayPin, styles.draftPin]}>
               <Text style={styles.pinLabel} maxFontSizeMultiplier={1.2}>Day {draftDay}</Text>
-            </View>
+            </View>}
           </Marker>
         )}
       </MapView>
@@ -175,7 +175,6 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
   }, [scope]);
   useEffect(() => {
     if (!canEdit) {
-      setPicker(false);
       setDraft(undefined);
       setStopMenu(undefined);
     }
@@ -207,20 +206,21 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
   return <View style={{ flex: 1 }}>
     <View>
       {/* MapKit can drop custom annotations outside the previous day's viewport when switching scopes. */}
-      <Canvas key={scope} stops={pins} refit={refit} draft={draft} draftDay={Math.min(activityDay, days)} route={plan} height={Math.min(320, height * 0.33)}
+      <Canvas key={scope} stops={pins} refit={refit} draft={draft} draftDay={canEdit ? Math.min(activityDay, days) : undefined} route={plan} height={Math.min(320, height * 0.33)}
         target={pins.find(stop => pinKey(stop) === target)} drop={canEdit ? stagePlace : undefined} />
-      {canEdit && <Pressable testID="route-search" accessibilityRole="button" accessibilityLabel="Find a place"
+      <Pressable testID="route-search" accessibilityRole="button" accessibilityLabel="Find a place"
         accessibilityHint="Search by name or coordinates"
         style={({ pressed }) => [styles.searchOverlay, pressed && styles.searchPressed]} onPress={() => setPicker(true)}>
         <Ionicons name="search" size={23} color={colors.textPrimary} />
-      </Pressable>}
+      </Pressable>
     </View>
     <ScrollView {...refreshProps} ref={list} style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: bottomPadding }]}>
       {canEdit && !draft && !pins.length && <Text style={styles.hint}>{Platform.OS === "web"
         ? "Search for a place to add it to the route." : "Find a place or hold the map to drop a pin."}</Text>}
-      {canEdit && draft && <View style={styles.card} testID="route-place-result">
+      {draft && <View style={styles.card} testID="route-place-result">
         <Text accessibilityRole="header" style={styles.title}>{draft.short ?? draft.label}</Text>
         {draft.short && draft.short !== draft.label && <Text style={styles.hint}>{draft.label}</Text>}
+        {canEdit && <>
         <Text style={styles.hint}>Choose an itinerary day</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {Array.from({ length: days }, (_, i) => i + 1).map(value => (
@@ -228,12 +228,13 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
               selected={Math.min(activityDay, days) === value} onPress={() => setActivityDay(value)} />
           ))}
         </ScrollView>
+        </>}
         <View style={[styles.row, styles.wrap]}>
-          <Button label={`Add activity to Day ${Math.min(activityDay, days)}`} id="route-add" selected onPress={() => {
+          {canEdit && <Button label={`Add activity to Day ${Math.min(activityDay, days)}`} id="route-add" selected onPress={() => {
             onAdd(draft, Math.min(activityDay, days));
             setDraft(undefined);
-          }} />
-          <Button label="Cancel" onPress={() => setDraft(undefined)} />
+          }} />}
+          <Button label={canEdit ? "Cancel" : "Show full route"} onPress={() => setDraft(undefined)} />
         </View>
       </View>}
       {!draft && <>
@@ -301,7 +302,7 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
       })}
       </>}
     </ScrollView>
-    <LocationPickerModal visible={canEdit && picker} nearby={picker ? tripPlaceSuggestions(trip) : undefined}
+    <LocationPickerModal visible={picker} previewOnly={!canEdit} nearby={picker ? tripPlaceSuggestions(trip) : undefined}
       selectResultOnTap onClose={() => setPicker(false)} onSelect={pin => {
       setPicker(false);
       stagePlace(pin);

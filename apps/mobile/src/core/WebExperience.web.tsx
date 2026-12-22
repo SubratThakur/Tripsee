@@ -1,4 +1,4 @@
-import { useState, type PropsWithChildren } from "react";
+import { useEffect, useState, type PropsWithChildren } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Brand, Landscape } from "./Welcome";
 import { colors, radius, spacing, typography } from "../theme/tokens";
@@ -43,6 +43,21 @@ function DesktopIntro() {
 }
 
 export function WebExperience({ children }: PropsWithChildren) {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const updateHeight = () => {
+      if (viewport.scale === 1) root.style.setProperty("--tripsee-viewport-height", `${viewport.height}px`);
+    };
+    updateHeight();
+    viewport.addEventListener("resize", updateHeight);
+    return () => {
+      viewport.removeEventListener("resize", updateHeight);
+      root.style.removeProperty("--tripsee-viewport-height");
+    };
+  }, []);
+
   if (typeof navigator !== "undefined") {
     const { userAgent, maxTouchPoints, userAgentData } = navigator as BrowserDevice;
     if (userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(userAgent) ||

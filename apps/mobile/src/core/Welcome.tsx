@@ -44,14 +44,25 @@ export function Landscape() {
   );
 }
 
-export function Welcome({ children, compact = false }: React.PropsWithChildren<{ compact?: boolean }>) {
+export function Welcome({ children, compact = false, onBack, backDisabled }: React.PropsWithChildren<{
+  compact?: boolean; onBack?: () => void; backDisabled?: boolean;
+}>) {
+  const header = <View style={styles.brandRow}>
+    {onBack && <Pressable testID="auth-back" accessibilityRole="button" accessibilityLabel="Back to sign in"
+      accessibilityState={{ disabled: backDisabled }} disabled={backDisabled} onPress={onBack}
+      style={({ pressed }) => [styles.back, (pressed || backDisabled) && styles.dim]}>
+      <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+    </Pressable>}
+    <Brand compact={compact} />
+  </View>;
   return (
     <SafeAreaView style={styles.root}>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.scroll}>
+        {compact && header}
+        <ScrollView testID="welcome-scroll" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+          contentContainerStyle={[styles.scroll, compact && styles.formScroll]}>
           <View style={styles.frame}>
-            <Brand compact={compact} />
-            {!compact && <Landscape />}
+            {!compact && <>{header}<Landscape /></>}
             <View style={styles.copy}>
               {!compact && <>
                 <Text accessibilityRole="header" style={styles.headline}>One trip.{"\n"}Everyone’s plans.</Text>
@@ -86,7 +97,11 @@ export function Landing({ onChoose }: { onChoose: (creating: boolean) => void })
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1, justifyContent: "center", alignItems: "center", paddingVertical: spacing.lg },
+  formScroll: { justifyContent: "flex-start", paddingTop: 0 },
   frame: { maxWidth: 530, width: "100%", alignItems: "center" },
+  brandRow: { width: "100%", minHeight: 48, justifyContent: "center" },
+  back: { position: "absolute", left: spacing.md, height: 48, width: 48, justifyContent: "center", alignItems: "center", zIndex: 1 },
+  dim: { opacity: 0.55 },
   brand: { flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" },
   word: { color: colors.textPrimary, fontSize: 34, fontWeight: "800", letterSpacing: -1.2 },
   scene: { width: "100%", maxWidth: 620, aspectRatio: 420 / 310, overflow: "hidden" },

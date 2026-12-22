@@ -32,8 +32,9 @@ const edit: SyncItem = { id: "m", entity: "trip", op: "upsert", entityId: trip.i
 test("auth rejects invalid credentials, duplicates and revoked tokens", async () => {
   setAuthToken(null);
   await expect(tripsApi.me()).rejects.toMatchObject({ status: 401 });
-  await expect(tripsApi.register(email, "short", "Lee", "Prefer not to say", "+12025550123", "000000")).rejects.toMatchObject({ status: 400 });
-  const session = await fixture.register(email, password, "Lee", "Prefer not to say", "+12025550123");
+  await expect(tripsApi.register(email, "short", "Lee", "Prefer not to say", "000000")).rejects.toMatchObject({ status: 400 });
+  const session = await fixture.register(email, password, "Lee", "Prefer not to say");
+  expect(session.user.phone).toBeUndefined();
   await expect(fixture.register(email.toUpperCase(), password, "Lee", "Prefer not to say", "+12025550123")).rejects.toMatchObject({ status: 409 });
   await expect(tripsApi.login(email, randomUUID())).rejects.toMatchObject({ status: 401 });
   setAuthToken(session.token);

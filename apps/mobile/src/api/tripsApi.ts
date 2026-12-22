@@ -65,7 +65,7 @@ export const tripsApi = {
     apiFetch<void>("/me", { method: "DELETE", body: { appleCode } }),
   requestSignupCode: (email: string) =>
     apiFetch<void>("/auth/register/code", { method: "POST", body: { email } }),
-  register: (email: string, password: string, fullName: string, gender: import("@tripsee/shared").Gender, phone: string, code: string) =>
+  register: (email: string, password: string, fullName: string, gender: import("@tripsee/shared").Gender, code: string, phone?: string) =>
     apiFetch<unknown>("/auth/register", { method: "POST", body: { email, password, fullName, gender, phone, code } }).then(value => session.parse(value)),
   login: (email: string, password: string) =>
     apiFetch<unknown>("/auth/login", { method: "POST", body: { email, password } }).then(value => session.parse(value)),

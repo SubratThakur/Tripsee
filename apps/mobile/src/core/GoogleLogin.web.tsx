@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { API_CONFIG } from "../api/config";
 import { tripsApi, type AccountSession } from "../api/tripsApi";
-import { colors, radius, spacing, typography } from "../theme/tokens";
+import { colors, spacing, typography } from "../theme/tokens";
 import { googleLoginError } from "./googleLoginError";
 
 type GoogleIdentity = {
@@ -13,6 +13,7 @@ type GoogleIdentity = {
   }) => void;
   renderButton: (element: HTMLElement, config: {
     type: "standard"; theme: "outline_dark"; size: "large"; text: "signin_with"; shape: "pill"; width?: number;
+    click_listener: () => void;
   }) => void;
 };
 
@@ -63,10 +64,24 @@ export function GoogleLogin(props: Props) {
     if (!clientId || !API_CONFIG.enabled || !element) return;
     let active = true;
     let submitting = false;
+    let googleOpened = false;
+    let retryAfterReturn: ReturnType<typeof setTimeout> | undefined;
+    let renderButton: (() => void) | undefined;
+    function restoreButton() {
+      if (!googleOpened || document.visibilityState !== "visible" || retryAfterReturn) return;
+      // A credential can arrive just after the browser returns focus from Google.
+      retryAfterReturn = setTimeout(() => {
+        retryAfterReturn = undefined;
+        if (!active || !googleOpened || submitting || document.visibilityState !== "visible") return;
+        googleOpened = false;
+        renderButton?.();
+      }, 500);
+    }
     const login = async ({ credential }: { credential?: string }) => {
       if (!active || submitting || current.current.busy) return;
+      googleOpened = false;
       if (!credential) {
-        current.current.onError("Google sign-in is unavailable. Try again or use email.");
+        renderButton?.();
         return;
       }
       submitting = true;
@@ -85,20 +100,37 @@ export function GoogleLogin(props: Props) {
     void loadGoogle().then(sdk => {
       if (!active) return;
       sdk.initialize({ client_id: clientId, callback: login, ux_mode: "popup" });
-      const width = Math.min(element.clientWidth, 400);
-      sdk.renderButton(element, { type: "standard", theme: "outline_dark", size: "large", text: "signin_with", shape: "pill",
-        ...(width >= 200 ? { width } : {}) });
+      renderButton = () => {
+        const width = Math.min(element.clientWidth, 400);
+        element.replaceChildren();
+        sdk.renderButton(element, { type: "standard", theme: "outline_dark", size: "large", text: "signin_with", shape: "pill",
+          click_listener: () => {
+            clearTimeout(retryAfterReturn);
+            retryAfterReturn = undefined;
+            googleOpened = true;
+            current.current.onError("");
+          }, ...(width >= 200 ? { width } : {}) });
+      };
+      renderButton();
+      window.addEventListener("focus", restoreButton);
+      window.addEventListener("pageshow", restoreButton);
+      document.addEventListener("visibilitychange", restoreButton);
     }).catch(() => { if (active) setLoadError(true); });
-    return () => { active = false; element.replaceChildren(); };
+    return () => {
+      active = false;
+      clearTimeout(retryAfterReturn);
+      window.removeEventListener("focus", restoreButton);
+      window.removeEventListener("pageshow", restoreButton);
+      document.removeEventListener("visibilitychange", restoreButton);
+      element.replaceChildren();
+    };
   }, []);
 
   if (!clientId || !API_CONFIG.enabled) return null;
   return <View style={styles.root} testID="auth-google-web">
     <View style={styles.divider}><View style={styles.line} /><Text style={styles.or}>or</Text><View style={styles.line} /></View>
-    <View style={styles.buttonSurface}>
-      <div className="tripsee-google-button" ref={container} inert={props.busy}
-        style={{ width: "100%", display: "flex", justifyContent: "center" }} />
-    </View>
+    <div className="tripsee-google-button" ref={container} inert={props.busy}
+      style={{ width: "100%", display: "flex", justifyContent: "center" }} />
     {loadError && <Text style={styles.error} accessibilityRole="alert">Google sign-in couldn’t load. You can still sign in with email.</Text>}
   </View>;
 }
@@ -108,7 +140,5 @@ const styles = StyleSheet.create({
   divider: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   line: { flex: 1, height: 1, backgroundColor: colors.border },
   or: { color: colors.textTertiary, fontSize: typography.caption },
-  buttonSurface: { minHeight: 52, justifyContent: "center", paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
   error: { color: colors.warning, fontSize: typography.caption },
 });

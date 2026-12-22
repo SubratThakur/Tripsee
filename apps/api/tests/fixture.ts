@@ -43,9 +43,9 @@ export async function startFixture(providers: Providers = {}, apple?: AppleProvi
     if (response.statusCode !== 204) throw new Error("Failed test delivery: " + response.statusCode);
     return mailbox.get(email.toLowerCase())!;
   }
-  async function register(email: string, password: string, fullName: string, gender: Gender, phone: string) {
+  async function register(email: string, password: string, fullName: string, gender: Gender, phone?: string) {
     await tripsApi.requestSignupCode(email);
-    return tripsApi.register(email, password, fullName, gender, phone, mailbox.get(email.toLowerCase())!);
+    return tripsApi.register(email, password, fullName, gender, mailbox.get(email.toLowerCase())!, phone);
   }
   async function close() {
     await app.close();

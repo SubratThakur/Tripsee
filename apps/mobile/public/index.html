@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#081621" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
@@ -12,10 +12,11 @@
     <link rel="icon" href="./icon-192.png" />
     <title>TripSee Web Beta</title>
     <style>
-      html, body, #root { height: 100%; margin: 0; }
+      html, body, #root { height: 100%; margin: 0; overflow: hidden; }
+      html, body { overscroll-behavior: none; }
       html { color-scheme: dark; }
       body { background: #081621; color: #f3f8fb; font: 16px system-ui, sans-serif; }
-      #root { display: flex; flex-direction: column; }
+      #root { display: flex; flex-direction: column; min-height: 0; height: var(--tripsee-viewport-height, 100dvh); }
       /* Match Google's iframe document scheme so Safari doesn't paint a white backdrop. */
       .tripsee-google-button iframe { color-scheme: light; }
       dialog { background: #102630; color: inherit; border: 1px solid #52636a; border-radius: 16px; width: min(420px, calc(100vw - 60px)); padding: 20px; }

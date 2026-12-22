@@ -10,7 +10,7 @@ test("email signup validates private fields and Google sign-in verifies identity
   const credentials = { email: "taylor@example.test", password: randomUUID() };
   const signup = { ...credentials, code: await requestCode(credentials.email), fullName: "Taylor", gender: "Non-binary", phone: "+1 (202) 555-0123" };
   try {
-    for (const change of [{ phone: "abc" }, { gender: "unknown" }, { phone: undefined }, { gender: undefined }]) {
+    for (const change of [{ phone: "abc" }, { gender: "unknown" }, { gender: undefined }]) {
       expect((await post("register", { ...signup, ...change })).statusCode).toBe(400);
     }
     expect((await post("register", signup)).statusCode).toBe(201);

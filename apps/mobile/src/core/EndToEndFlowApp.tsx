@@ -1,3 +1,4 @@
+import { RegistrationGender } from "./RegistrationGender";
 import { usePullRefresh } from "../components/usePullRefresh";
 import { Alert } from "../components/Alert";
 import { MotionModal as Modal, useMotion } from "../theme/Motion";
@@ -324,7 +325,6 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
   const [recovering, setRecovering] = useState(false);
   const [notice, setNotice] = useState("");
   const [gender, setGender] = useState<Gender>();
-  const [phone, setPhone] = useState("");
   const [creating, setCreating] = useState(initialCreate);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -348,17 +348,27 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
     return () => clearInterval(timer);
   }, [resendAt]);
 
+  function changeMode(create: boolean) {
+    setCreating(create);
+    setPassword("");
+    setError("");
+    setNotice("");
+    setVerifying(false);
+    setCode("");
+    setResendAt(0);
+    setSeconds(0);
+  }
+
   async function submit(resend = false) {
     if (busy) return;
     const credentials = { email: email.trim(), password };
+    const signupGender = gender ?? "Prefer not to say";
     const checked = creating
-      ? registerSchema.safeParse({ ...credentials, fullName: fullName.trim(), gender, phone })
+      ? registerSchema.safeParse({ ...credentials, fullName: fullName.trim(), gender: signupGender })
       : loginSchema.safeParse(credentials);
     if (!checked.success) {
       const field = checked.error.issues[0]?.path[0];
       setError(field === "fullName" ? "Enter your name using up to 100 characters."
-        : field === "phone" ? "Enter a phone number with 7–15 digits."
-        : field === "gender" ? "Choose a gender or select Prefer not to say."
         : field === "email" ? "Enter an email address like name@example.com."
         : "Use a password with 12–128 characters.");
       return;
@@ -366,7 +376,7 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
     setBusy(true);
     setError("");
     try {
-      if (creating && gender) {
+      if (creating) {
         if (!verifying || resend) {
           await tripsApi.requestSignupCode(credentials.email);
           setCode("");
@@ -375,14 +385,14 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
           return;
         }
         if (!signupCodeSchema.safeParse(code).success) return setError("Enter all six digits.");
-        await onSuccess(await tripsApi.register(credentials.email, password, fullName.trim(), gender, phone, code));
+        await onSuccess(await tripsApi.register(credentials.email, password, fullName.trim(), signupGender, code));
       } else {
         await onSuccess(await tripsApi.login(credentials.email, password));
       }
     } catch (cause) {
       const status = cause instanceof ApiError ? cause.status : 0;
       setError(status === 400 && verifying ? "That code is incorrect or expired. Try again or request a new code."
-        : status === 503 && creating ? "Verification email is unavailable. Try again later or sign in with Google."
+        : status === 503 && creating ? "Verification email is unavailable. Try again later."
         : status === 401 ? "Email or password is incorrect."
         : status === 409 ? "Email already registered. Sign in instead."
         : status === 429 ? "Too many attempts. Try again later."
@@ -401,7 +411,7 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
   }} />;
 
   if (verifying) return (
-    <Welcome compact>
+    <Welcome compact onBack={() => changeMode(false)} backDisabled={busy}>
       <View style={styles.authCard}>
         <Text accessibilityRole="header" style={styles.authCardTitle}>Check your email</Text>
         <Text style={styles.authCardSub}>Enter the six-digit code sent to {email.trim()}. It expires in 10 minutes.</Text>
@@ -426,19 +436,14 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
   );
 
   return (
-    <Welcome compact>
+    <Welcome compact onBack={creating ? () => changeMode(false) : undefined} backDisabled={busy}>
       <View style={styles.authCard}>
         {expired && !creating && <Text style={styles.authCardSub}>Your session expired. Sign in again to continue.</Text>}
         {invited && <Text style={styles.authCardSub}>Sign in or create an account to open your trip invitation.</Text>}
         <Text accessibilityRole="header" style={styles.authCardTitle}>{creating ? "Create your account" : "Welcome back"}</Text>
         {creating && <InputField testID="auth-name" label="Full name" value={fullName} onChangeText={setFullName} placeholder="Alex Rivera" />}
         <InputField testID="auth-email" label="Email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholder="alex@example.com" />
-        {creating && <>
-          <InputField testID="auth-phone" label="Phone number" keyboardType="phone-pad" value={phone}
-            onChangeText={setPhone} placeholder="+91 98765 43210" />
-          <GenderField value={gender} choose={setGender} />
-          <Text style={styles.authCardSub}>Your phone number and gender are private.</Text>
-        </>}
+        {creating && <RegistrationGender value={gender} choose={setGender} disabled={busy} />}
         <InputField key={creating ? "signup" : "login"} testID="auth-password" label="Password" secureTextEntry value={password} onChangeText={setPassword} placeholder={creating ? "12–128 characters" : "Enter your password"} />
         {!!notice && !error && <Text accessibilityLiveRegion="polite" style={styles.authCardSub}>{notice}</Text>}
         {error ? <Text accessibilityRole="alert" style={styles.warning}>{error}</Text> : null}
@@ -448,13 +453,11 @@ function AccountLogin({ onSuccess, initialCreate, invited, expired }: {
         {!creating && <PanelButton id="auth-forgot" text="Forgot password?" disabled={busy} onPress={() => {
           setNotice(""); setError(""); setPassword(""); setRecovering(true);
         }} />}
-        <AppleLogin busy={busy} setBusy={setBusy} onSuccess={onSuccess} onError={setError} />
-        <GoogleLogin busy={busy} setBusy={setBusy} onSuccess={onSuccess} onError={setError} />
-        <Pressable testID="auth-switch" accessibilityRole="button" disabled={busy} style={({ pressed }) => [styles.authSwitch, pressed && styles.pressed]} onPress={() => {
-          setCreating(!creating);
-          setPassword("");
-          setError("");
-        }}>
+        {!creating && <>
+          <AppleLogin busy={busy} setBusy={setBusy} onSuccess={onSuccess} onError={setError} />
+          <GoogleLogin busy={busy} setBusy={setBusy} onSuccess={onSuccess} onError={setError} />
+        </>}
+        <Pressable testID="auth-switch" accessibilityRole="button" disabled={busy} style={({ pressed }) => [styles.authSwitch, pressed && styles.pressed]} onPress={() => changeMode(!creating)}>
           <Text style={styles.switchText}>{creating ? "Already registered? Sign in" : "New to TripSee? Create account"}</Text>
         </Pressable>
       </View>
@@ -1659,7 +1662,7 @@ function InputField({
           onBlur={() => setFocused(false)}
           testID={testID}
           accessibilityLabel={label}
-          autoComplete={testID === "auth-email" ? "email" : testID === "auth-phone" ? "tel" :
+          autoComplete={testID === "auth-email" ? "email" :
             testID === "auth-name" ? "name" : testID === "recovery-password" ? "new-password" : undefined}
           secureTextEntry={secureTextEntry && !revealed}
           autoCapitalize={secureTextEntry || keyboardType === "email-address" ? "none" : testID === "auth-name" ? "words" : "sentences"}
@@ -1873,7 +1876,7 @@ const styles = StyleSheet.create({
   signupCode: { backgroundColor: colors.surface, color: colors.textPrimary, borderWidth: 1,
     borderColor: colors.borderStrong, borderRadius: radius.md, padding: spacing.md, minHeight: 60,
     textAlign: "center", letterSpacing: 6, fontVariant: ["tabular-nums"], fontSize: typography.h1 },
-  authCard: { paddingTop: spacing.xl, gap: spacing.lg },
+  authCard: { paddingTop: spacing.sm, gap: spacing.md },
   authCardTitle: { color: colors.textPrimary, fontSize: typography.h1, fontWeight: "800" },
   authCardSub: { color: colors.textSecondary, fontSize: typography.body },
   authSwitch: { minHeight: 48, alignItems: "center", justifyContent: "center" },
