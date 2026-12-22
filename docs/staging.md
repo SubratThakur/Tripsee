@@ -4,7 +4,7 @@ CI runs on pushes to main and on pull requests. It checks types, tests, Expo bun
 
 ## Staging API
 
-Render is the prepared hosting option. In a personal Render workspace, connect the TripSee GitHub repository and deploy the root `render.yaml` as a Blueprint. The staging API receives its database URL from Render. PostgreSQL is restricted to private connections. The API applies migrations on startup and checks database connectivity at `/health`.
+The iOS staging API uses Render. The [public web beta](cloud-run-beta.md) uses Cloud Run. To recreate iOS staging, deploy the root `render.yaml` as a Blueprint in a personal Render workspace. The staging API receives its database URL from Render. PostgreSQL is restricted to private connections. The API applies migrations on startup and checks database connectivity at `/health`.
 
 The free instance can sleep, and the free database expires after 30 days. Use disposable staging data. Render's free web service blocks Gmail SMTP. To enable live signup and password recovery, set `TRIPSEE_RESEND_API_KEY` and `TRIPSEE_EMAIL_FROM` in the Render service environment. Set `TRIPSEE_OTP_KEY` to a stable 64-character hex secret generated with `openssl rand -hex 32`. Keep the key between deployments. Resend's `onboarding@resend.dev` sender delivers only to the Resend account's email. Use a verified sending domain for other recipients.
 
