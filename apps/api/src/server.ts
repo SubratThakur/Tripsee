@@ -1,16 +1,20 @@
 import { appleProvider } from "./apple.js";
 import { buildApp, listenBacklog } from "./app.js";
-import { verificationSender } from "./signup.js";
+import { configureVerificationMail } from "./signup.js";
 import { connect } from "./db.js";
 import { checkProductionEnv } from "./production.js";
 
 checkProductionEnv(process.env);
 const { db, pool } = connect();
+const verification = configureVerificationMail();
 const app = buildApp(db, true, {
   photon: process.env.PHOTON_URL,
   driving: process.env.OSRM_DRIVING_URL,
   walking: process.env.OSRM_WALKING_URL,
-}, verificationSender(), appleProvider());
+}, verification.mail, appleProvider());
+if (verification.issues.length) {
+  app.log.warn({ issues: verification.issues }, "Verification email is unavailable");
+}
 app.addHook("onClose", async () => pool.end());
 pool.on("error", () => app.log.error("Idle database connection failed"));
 

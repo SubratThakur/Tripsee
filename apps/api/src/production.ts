@@ -4,7 +4,7 @@ export function checkProductionEnv(env: NodeJS.ProcessEnv) {
     .filter(name => !env[name]?.trim());
   if (missing.length) throw new Error("Missing production environment variables: " + missing.join(", "));
 
-  if (!/^[a-f\d]{64}$/i.test(env.TRIPSEE_OTP_KEY ?? "")) {
+  if (!/^[a-f\d]{64}$/i.test(env.TRIPSEE_OTP_KEY?.trim() ?? "")) {
     throw new Error("TRIPSEE_OTP_KEY must be a 64-character hexadecimal secret");
   }
   if (/@resend\.dev\b/i.test(env.TRIPSEE_EMAIL_FROM ?? "")) {

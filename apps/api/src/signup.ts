@@ -21,13 +21,26 @@ function message(code: string, purpose: CodePurpose) {
   };
 }
 
-export function verificationSender(): SignupMail | undefined {
-  const key = process.env.TRIPSEE_OTP_KEY;
-  if (!key || !/^[a-f\d]{64}$/i.test(key)) return;
+export function configureVerificationMail(env = process.env): { mail?: SignupMail; issues: string[] } {
+  const key = env.TRIPSEE_OTP_KEY?.trim();
+  const resendKey = env.TRIPSEE_RESEND_API_KEY?.trim();
+  const from = env.TRIPSEE_EMAIL_FROM?.trim();
+  const user = env.TRIPSEE_GMAIL_USER?.trim();
+  const pass = env.TRIPSEE_GMAIL_APP_PASSWORD?.replace(/\s/g, "");
+  const issues: string[] = [];
+  if (!key) issues.push("TRIPSEE_OTP_KEY is missing");
+  else if (!/^[a-f\d]{64}$/i.test(key)) issues.push("TRIPSEE_OTP_KEY must be 64 hexadecimal characters");
+
+  if (resendKey || from || (!user && !pass)) {
+    if (!resendKey) issues.push("TRIPSEE_RESEND_API_KEY is missing");
+    if (!from) issues.push("TRIPSEE_EMAIL_FROM is missing");
+  } else {
+    if (!user) issues.push("TRIPSEE_GMAIL_USER is missing");
+    if (!pass) issues.push("TRIPSEE_GMAIL_APP_PASSWORD is missing");
+  }
+  if (issues.length || !key) return { issues };
   const buffer = Buffer.from(key, "hex");
-  const resendKey = process.env.TRIPSEE_RESEND_API_KEY?.trim();
-  const from = process.env.TRIPSEE_EMAIL_FROM?.trim();
-  if (resendKey && from) return {
+  if (resendKey && from) return { issues, mail: {
     key: buffer,
     async send(email, code, purpose = "signup") {
       const response = await fetch("https://api.resend.com/emails", {
@@ -39,20 +52,18 @@ export function verificationSender(): SignupMail | undefined {
       });
       if (!response.ok) throw new Error("Email provider rejected delivery");
     },
-  };
-  const user = process.env.TRIPSEE_GMAIL_USER?.trim();
-  const pass = process.env.TRIPSEE_GMAIL_APP_PASSWORD?.replace(/\s/g, "");
-  if (!user || !pass) return;
+  } };
+  if (!user || !pass) return { issues };
   const transport = nodemailer.createTransport({
     host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass },
     connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 10000,
   });
-  return {
+  return { issues, mail: {
     key: buffer,
     async send(email, code, purpose = "signup") {
       await transport.sendMail({ from: { name: "TripSee", address: user }, to: email, ...message(code, purpose) });
     },
-  };
+  } };
 }
 
 const minute = 60_000;
