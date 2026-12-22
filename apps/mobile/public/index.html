@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#081621" />
+    <meta name="robots" content="noindex" />
+    <meta name="apple-mobile-web-app-title" content="TripSee" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" href="./icon-192.png" />
+    <title>TripSee Web Beta</title>
+    <style>
+      html, body, #root { height: 100%; margin: 0; }
+      html { color-scheme: dark; }
+      body { background: #081621; color: #f3f8fb; font: 16px system-ui, sans-serif; }
+      #root { display: flex; flex-direction: column; }
+      dialog { background: #102630; color: inherit; border: 1px solid #52636a; border-radius: 16px; width: min(420px, calc(100vw - 60px)); padding: 20px; }
+      dialog::backdrop { background: #081621bb; }
+      dialog h2 { margin: 0; }
+      dialog form { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+      dialog button { font: inherit; min-height: 44px; border-radius: 8px; padding: 8px 14px; }
+    </style>
+  </head>
+  <body>
+    <noscript>Enable JavaScript to open TripSee.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

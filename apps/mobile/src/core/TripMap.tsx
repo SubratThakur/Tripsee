@@ -2,8 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMotion } from "../theme/Motion";
 import { statusLabel } from "../state/itinerary";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import MapView, { Marker, Polyline, type Region } from "react-native-maps";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import MapView, { Marker, Polyline, type Region } from "./MapSurface";
 import { coordinates, destinationsFor, estimateRoute, itineraryLength, type Coordinates, type RouteResult } from "@tripsee/shared";
 import { API_CONFIG } from "../api/config";
 import { requestRoute } from "../api/places";
@@ -215,7 +215,8 @@ export function RoutePlanner({ trip, bottomPadding, canEdit, scope, onScope, onT
       </Pressable>}
     </View>
     <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: bottomPadding }]}>
-      {canEdit && !draft && !pins.length && <Text style={styles.hint}>Find a place or hold the map to drop a pin.</Text>}
+      {canEdit && !draft && !pins.length && <Text style={styles.hint}>{Platform.OS === "web"
+        ? "Search for a place to add it to the route." : "Find a place or hold the map to drop a pin."}</Text>}
       {canEdit && draft && <View style={styles.card} testID="route-place-result">
         <Text accessibilityRole="header" style={styles.title}>{draft.short ?? draft.label}</Text>
         {draft.short && draft.short !== draft.label && <Text style={styles.hint}>{draft.label}</Text>}

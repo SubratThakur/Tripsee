@@ -1,5 +1,6 @@
+import { Alert } from "../components/Alert";
 import React from "react";
-import { ActionSheetIOS, Alert, findNodeHandle, Platform, Pressable, StyleSheet, type View } from "react-native";
+import { ActionSheetIOS, findNodeHandle, Platform, Pressable, StyleSheet, type View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { MemberRole } from "@tripsee/shared";
 import { colors } from "../theme/tokens";

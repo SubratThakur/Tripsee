@@ -1,3 +1,4 @@
+import { Alert } from "../components/Alert";
 import { MotionModal as Modal, useMotion } from "../theme/Motion";
 import { AccessPanel, SharingHub } from "./Sharing";
 import { GoogleLogin } from "./GoogleLogin";
@@ -19,7 +20,6 @@ import { AccountSession, tripsApi } from "../api/tripsApi";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   ImageBackground,
@@ -529,10 +529,15 @@ function LoginScreen({ initialName, onSubmit }: {
   const [fullName, setFullName] = useState(initialName ?? "");
   return (
     <Welcome>
-      <Text style={styles.demoHint}>Demo mode · Trips stay on this device.</Text>
+      <Text style={styles.demoHint}>{Platform.OS === "web"
+        ? "Web beta · Try sample trips and keep your edits in this browser."
+        : "Demo mode · Trips stay on this device."}</Text>
       <InputField label="Your name (optional)" value={fullName} onChangeText={setFullName} placeholder="Traveler" />
       <PrimaryButton label="Explore demo trips" onPress={() =>
         onSubmit({ fullName: fullName.trim() || "Traveler", authMode: "demo" })} />
+      {Platform.OS === "web" && <Text style={styles.demoHint}>
+        In Safari, choose Share, then Add to Home Screen. Turn on Open as Web App if prompted.
+      </Text>}
     </Welcome>
   );
 }

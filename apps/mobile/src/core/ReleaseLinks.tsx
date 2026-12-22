@@ -1,5 +1,6 @@
+import { Alert } from "../components/Alert";
 import React from "react";
-import { Alert, Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { PanelButton } from "./PanelControls";
 import { spacing } from "../theme/tokens";
 

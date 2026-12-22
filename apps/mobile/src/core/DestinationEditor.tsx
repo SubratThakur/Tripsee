@@ -1,7 +1,8 @@
+import { Alert } from "../components/Alert";
 import { renameDestination, setDestinationPin } from "./destinationFields";
 import { LocationPickerModal } from "./LocationPicker";
 import React, { useState } from "react";
-import { Alert, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Trip } from "../state/types";
 import { colors, radius, spacing, typography } from "../theme/tokens";

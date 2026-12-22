@@ -1,6 +1,7 @@
+import { Alert } from "../components/Alert";
 import { Disclosure, PanelButton as Button } from "./PanelControls";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { clockTime, newPoll, type DecisionPoll, type PollBoard, type PollChange } from "@tripsee/shared";
 import { colors, radius, spacing, typography } from "../theme/tokens";

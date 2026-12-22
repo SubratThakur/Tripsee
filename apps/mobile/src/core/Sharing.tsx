@@ -1,7 +1,8 @@
+import { Alert } from "../components/Alert";
 import { MemberActions, roleLabels as labels } from "./MemberActions";
 import { Disclosure, PanelButton } from "./PanelControls";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { inviteInput, type Access, type Inbox, type MemberRole } from "@tripsee/shared";
 import { ApiError } from "../api/client";
 import { getAuthToken } from "../api/config";

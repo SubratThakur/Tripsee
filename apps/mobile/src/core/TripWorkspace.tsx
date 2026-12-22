@@ -1,3 +1,4 @@
+import { Alert } from "../components/Alert";
 import { MemberActions, roleLabels } from "./MemberActions";
 import { MoreButton } from "./ItineraryMoreButton";
 import { Disclosure, PanelButton, SheetHeader } from "./PanelControls";
@@ -12,7 +13,6 @@ import { activityProgress, activitySchema, clockTime as clock, destinationsFor, 
 import { API_CONFIG } from "../api/config";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Keyboard,
   Image,

@@ -1,8 +1,9 @@
+import { Alert } from "../components/Alert";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { GroupPolls } from "./Polls";
 import { GroupExpenses } from "./Expenses";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError } from "../api/client";
 import { sharingApi } from "../api/sharing";

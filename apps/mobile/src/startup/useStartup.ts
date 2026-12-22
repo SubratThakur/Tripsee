@@ -1,5 +1,6 @@
+import { Alert } from "../components/Alert";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, Linking } from "react-native";
+import { AppState, Linking } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Network from "expo-network";
 import { API_CONFIG, setAuthToken } from "../api/config";

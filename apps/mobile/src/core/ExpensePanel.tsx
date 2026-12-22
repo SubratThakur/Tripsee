@@ -1,6 +1,7 @@
+import { Alert } from "../components/Alert";
 import { Disclosure, PanelButton as Button } from "./PanelControls";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   currency as tripCurrency, entryInput, expenseCategory, formatMoney, parseMoney, splitAmounts,
   type EntryInput, type Ledger, type LedgerChange, type LedgerEntry,
